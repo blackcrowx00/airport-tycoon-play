@@ -3,7 +3,7 @@ import { P, toScreen, toWorld, axes, upright, setUpright } from './view.js';
 import { N, CHALLENGES } from './numbers.js';
 import { HX, KINDS, T, X, Y, LANES, FASTROW, DEEP, GATE, TW, DY, COUNTERS, CHUTE, tix, linesOf, layout, keyOf, ends } from './world.js';
 import { groundOutside, itemsOutside, signsOutside, outsideSeen } from './parking-view.js';
-import { WALK, LINE, SERVED, SIT, LOOK, ABOARD, GONE, helped } from './sim.js';
+import { WALK, LINE, SERVED, SIT, LOOK, ABOARD, GONE, helped, loungeSeat } from './sim.js';
 
 export const GOOD = '#0f766e', BAD = '#b93a0a', INK = '#22304a', FONT = 'OpenDyslexic, sans-serif';
 let g; // the context being drawn on
@@ -40,6 +40,8 @@ const ICON = {
   shop: (x, y) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 6, y - 3, 12, 10, 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.beginPath(); g.arc(x, y - 3, 3.6, Math.PI, 0); g.stroke(); },
   bath: (x, y) => { dot('#fff', x - 4, y - 5, 2.3); g.fillStyle = '#fff'; g.fillRect(x - 6.4, y - 2, 4.8, 9); dot('#fff', x + 4, y - 5, 2.3); poly('#fff', [[x + 4, y - 3], [x + 8, y + 4], [x, y + 4]]); g.fillRect(x + 2.4, y + 3, 3.2, 4); },
   seats: (x, y) => { line('#fff', 2.6, [[x - 5, y - 7], [x - 4, y + 1], [x + 4, y + 1], [x + 4, y + 7]]); line('#fff', 2.6, [[x - 4, y + 1], [x - 4, y + 7]]); },
+  lounge: (x, y) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 4.6, y - 7.5, 9.2, 9, 3); g.fill(); g.beginPath(); g.roundRect(x - 8, y - 2, 4.4, 7.5, 2); g.roundRect(x + 3.6, y - 2, 4.4, 7.5, 2); g.roundRect(x - 5, y + 0.4, 10, 5.1, 1); g.fill(); line('#fff', 2, [[x - 5, y + 5], [x - 5, y + 8]]); line('#fff', 2, [[x + 5, y + 5], [x + 5, y + 8]]); }, // an armchair
+  fast: (x, y) => { for (const a of [-5, 1]) line('#fff', 2.8, [[x + a, y - 6], [x + a + 5, y], [x + a, y + 6]]); },
   gate: (x, y) => { g.save(); g.translate(x, y); g.scale(0.9, 0.9); poly('#fff', [[-9, 1], [9, -4], [9, -1], [2, 3], [-2, 9], [-4, 9], [-2, 3], [-7, 4]]); g.restore(); },
   window: (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(x - 7, y - 6, 14, 12); line('#fff', 2, [[x, y - 6], [x, y + 6]]); line('#fff', 2, [[x - 7, y], [x + 7, y]]); },
   desk: (x, y) => { g.save(); g.translate(x, y); g.rotate(-0.35); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-8, -5, 16, 10, 2); g.fill(); line(COLOR.desk, 1.6, [[3, -4], [3, 4]], 'butt'); line(COLOR.desk, 1.6, [[-5, -1.5], [0, -1.5]]); line(COLOR.desk, 1.6, [[-5, 1.8], [-1, 1.8]]); g.restore(); },
@@ -53,8 +55,8 @@ const ICON = {
   long: (x, y) => { line('#fff', 2.6, [[x - 7, y], [x + 7, y]]); line('#fff', 2.6, [[x + 3, y - 4], [x + 7, y], [x + 3, y + 4]]); line('#fff', 2.6, [[x - 7, y - 6], [x - 7, y + 6]]); },
   wide: (x, y) => { line('#fff', 2.6, [[x, y - 7], [x, y + 7]]); line('#fff', 2.6, [[x - 4, y - 3], [x, y - 7], [x + 4, y - 3]]); line('#fff', 2.6, [[x - 4, y + 3], [x, y + 7], [x + 4, y + 3]]); },
 };
-export const COLOR = { gate: '#3b5b92', window: '#2f7ea6', bath: '#2f6f94', cafe: '#a4511c', shop: '#8e3b7e', seats: '#22756f', long: '#4b5a75', wide: '#4b5a75', main: '#3e4c96', fast: '#8a5a00', tickets: '#1f6b45', baggage: '#7a4a12', parking: '#2b5aa0', shuttle: '#8a5a00', desk: '#1f6b45', kiosk: '#5f4aa8', drop: '#8f4f12' };
-const KIND_FLOOR = { cafe: '#f3c79a', shop: '#e6bfe0', bath: '#b9dcec' };
+export const COLOR = { gate: '#3b5b92', window: '#2f7ea6', bath: '#2f6f94', cafe: '#a4511c', shop: '#8e3b7e', lounge: '#7d2438', seats: '#22756f', long: '#4b5a75', wide: '#4b5a75', main: '#3e4c96', fast: '#8a5a00', tickets: '#1f6b45', baggage: '#7a4a12', parking: '#2b5aa0', shuttle: '#8a5a00', desk: '#1f6b45', kiosk: '#5f4aa8', drop: '#8f4f12' };
+const KIND_FLOOR = { cafe: '#f3c79a', shop: '#e6bfe0', bath: '#b9dcec', lounge: '#d9a7a0' };
 function badge(k, x, y, r = 13) { dot('#fff', x, y, r + 2); dot(COLOR[k], x, y, r); g.save(); g.translate(x, y); g.scale(r / 13, r / 13); ICON[k](0, 0); g.restore(); }
 export function thumb(cv, k) { const S = 3; cv.width = 34 * S; cv.height = 34 * S; g = cv.getContext('2d'); g.setTransform(S, 0, 0, S, 0, 0); badge(k, 17, 17, 14); }
 function symbol(x, y, good, r = 11, color = good ? GOOD : BAD) { dot('#fff', x, y, r + 2); dot(color || BAD, x, y, r); if (good) { line('#fff', 3, [[x - r / 2, y], [x + r / 2, y]]); line('#fff', 3, [[x, y - r / 2], [x, y + r / 2]]); } else { line('#fff', 3.4, [[x, y - r * 0.55], [x, y + 1]]); dot('#fff', x, y + r * 0.55, 1.9); } }
@@ -114,12 +116,21 @@ function gateArt(p, n, items, seats = all) {
   items.push([deep(x + 1, D + 0.6), () => { box(x + 0.25, D + 0.4, x + 1.8, D + 0.75, 0, 12, off ? '#9aa2af' : c); box(x + 1.3, D + 0.45, x + 1.6, D + 0.55, 12, 18, '#34405c'); }]);
   if (off) items.push([deep(x + 2.5, 0) + 0.3, () => { line('#d14d1e', 4, [P(x + 0.4, -0.05, 8), P(x + 4.6, -0.05, 8)]); line('#fff', 4, [P(x + 1.4, -0.05, 8), P(x + 2.1, -0.05, 8)], 'butt'); line('#fff', 4, [P(x + 3, -0.05, 8), P(x + 3.7, -0.05, 8)], 'butt'); for (const q of [0.4, 2.5, 4.6]) line('#5b6472', 2.4, [P(x + q, -0.05), P(x + q, -0.05, 9)]); }]);
 }
+export const signAt = (S, p) => [p.x + KINDS[p.k].size / 2, S.w + 1.95, 0]; // where the icon of a room on the wall is
+const CHAIRS = ['#8f3247', '#c98a3a', '#3f6f78'];
+function loungeArt(S, p, items, t, r, calm) { // two rows of soft chairs with lamps between them, a table with food at the back, and a host at the desk by the door
+  const y = S.w, x = p.x, size = KINDS.lounge.size, x1 = x + size, [a] = ends(S, p), host = X(a) === x ? x + 0.32 : x1 - 0.32;
+  items.push([deep(x, y) - 69, () => { poly('#e6bcb2', flat(x + 0.35, y + 0.3, x1 - 0.35, y + 1.75)); poly(null, flat(x + 0.5, y + 0.42, x1 - 0.5, y + 1.62), '#fff3dc', 1.6); }]);
+  for (let i = 0; i < N.lounge.at; i++) { const [u, v] = loungeSeat(i), c = CHAIRS[((i >> 1) >> 1) % 3], m = x + u, n = y + v; items.push([deep(m, n - 0.2), () => { box(m - 0.23, n - 0.24, m + 0.23, n - 0.1, 0, 14, shade(c, 0.9)); box(m - 0.23, n - 0.1, m + 0.23, n + 0.2, 0, 6, c); }]); }
+  for (const u of [1.77, 3.81]) items.push([deep(x + u, y + 0.98), () => { const [m, n] = P(x + u, y + 0.98); line('#5b4a3a', 2, [[m, n], [m, n - 19]]); poly('#ffe39a', [[m - 6, n - 17], [m + 6, n - 17], [m + 3.5, n - 26], [m - 3.5, n - 26]]); dot('rgba(255,226,140,.28)', m, n - 18, 13, 11); }]);
+  items.push([deep(x + size / 2, y + 1.86), () => { box(x + 1.3, y + 1.72, x1 - 1.3, y + 1.94, 0, 8, '#fff6e6'); for (let i = 0; i < 5; i++) { const [m, n] = P(x + 1.65 + i * 0.68, y + 1.83, 9); dot('#fff', m, n, 5, 2.6); dot(['#d9482b', '#5b8c2a', '#f2b134', '#7a3f1a', '#5b8c2a'][i], m, n - 1.2, 3, 1.9); if (!calm && !(i % 2)) { const h = (t * 0.5 + i / 5) % 1; dot(`rgba(255,255,255,${0.6 * (1 - h)})`, m, n - 4 - h * 9, 2 + h * 2); } } }]);
+  items.push([deep(host, y + 0.42), () => { const [m, n] = P(host, y + 0.3); person(m, n, { look: 6, t, moving: false, face: X(a) === x ? 1 : -1, bag: false, fine: false }); poly('#fff', [[m - 3.6, n - 17], [m, n - 15], [m - 3.6, n - 13]]); poly('#fff', [[m + 3.6, n - 17], [m, n - 15], [m + 3.6, n - 13]]); }]); // with a bow tie
+}
 function roomArt(S, p, items, t, r, calm) { // a café, shop or bathroom set into the far wall, seen with its roof off
   const { size } = KINDS[p.k], y = S.w, x = p.x, x1 = x + size, c = COLOR[p.k], [a, b] = ends(S, p), door = (u) => X(u) - x;
   items.push([deep(x, y) - 70, () => { poly(KIND_FLOOR[p.k], flat(x + 0.05, y, x1 - 0.05, y + 2)); }]);
   items.push([deep(x + size / 2, y) + 0.2, () => { let u = x + 0.05; for (const d of [door(a), door(b)].sort((m, n) => m - n)) { if (x + d + 0.1 > u) wall(u, y, x + d + 0.1, y, 8); u = x + d + 0.9; } wall(u, y, x1 - 0.05, y, 8); }]);
-  const mid = p.k === 'bath' ? 0 : 1;
-  items.push([deep(x + size / 2, y + 1.6), () => {
+  const mid = p.k === 'bath' ? 0 : 1; if (p.k === 'lounge') loungeArt(S, p, items, t, r, calm); else items.push([deep(x + size / 2, y + 1.6), () => {
     if (mid) { box(x + 0.3, y + 1.5, x1 - 0.3, y + 1.85, 0, 9, p.k === 'cafe' ? '#c9783c' : '#b065a4'); if (p.k === 'cafe') { for (let i = 0; i < 3; i++) { const [m, n] = P(x + 0.8 + i, y + 1.66, 10); dot('#fff', m, n, 4, 2.4); dot('#7a3f1a', m, n - 0.6, 2.8, 1.5); if (!calm) { const h = (t * 0.6 + i / 3) % 1; dot(`rgba(255,255,255,${0.6 * (1 - h)})`, m + Math.sin(t * 2 + i) * 2, n - 4 - h * 9, 2 + h * 2); } } } else for (let i = 0; i < 4; i++) { const [m, n] = P(x + 0.65 + i * 0.55, y + 1.66, 10); g.fillStyle = ['#ffd166', '#5fc7b4', '#ff8fab', '#fff'][i]; g.fillRect(m - 3, n - 7, 6, 7); } } else {
       for (let i = 0; i < 4; i++) box(x + 0.25 + i * 0.92, y + 0.55, x + 0.25 + i * 0.92 + 0.74, y + 1.8, 0, 13, r?.shut ? '#a59b86' : '#7fb8d3'); if (r && r.dirt > 0.45) for (let i = 0; i < 5; i++) { const [m, n] = P(x + 0.5 + i * 0.75, y + 0.3); dot('rgba(110,85,40,.55)', m, n, 5 + r.dirt * 3, 2.6); }
       if (r?.shut) { line('#d14d1e', 5, [P(x + 0.2, y, 9), P(x1 - 0.2, y, 9)]); } }
@@ -159,7 +170,7 @@ function windowArt(p, items, S) {
 // A line on the floor: a colored carpet with a rope around it and arrows to the front.
 function carpet(rope, k, live) {
   const c = COLOR[k], set = rope;
-  for (let i = 0; i < rope.length; i++) { const x = X(rope[i]), y = Y(rope[i]); poly(live ? '#ffe08a' : shade(k === 'fast' ? '#f1d9a0' : k === 'main' ? '#b9c3ea' : k === 'gate' ? '#9dbbe8' : k === 'cafe' ? '#f3d0ae' : { desk: '#a9d9bf', kiosk: '#cfc4f0', drop: '#efcfa6' }[k] || '#e8c9e2', 1), flat(x, y, x + 1, y + 1, 0.3)); }
+  for (let i = 0; i < rope.length; i++) { const x = X(rope[i]), y = Y(rope[i]); poly(live ? '#ffe08a' : shade(k === 'fast' ? '#f1d9a0' : k === 'main' ? '#b9c3ea' : k === 'gate' ? '#9dbbe8' : k === 'cafe' ? '#f3d0ae' : { lounge: '#eac0bd', desk: '#a9d9bf', kiosk: '#cfc4f0', drop: '#efcfa6' }[k] || '#e8c9e2', 1), flat(x, y, x + 1, y + 1, 0.3)); }
   for (let i = 1; i < rope.length; i++) { const x = X(rope[i]) + 0.5, y = Y(rope[i]) + 0.5, dx = X(rope[i - 1]) + 0.5 - x, dy = Y(rope[i - 1]) + 0.5 - y; arrow(x + dx * 0.5, y + dy * 0.5, dx, dy, shade(c, 1.1), 0.15); }
   return [];
 }
@@ -178,6 +189,7 @@ let planKey = '', planWas = null; // where the seats and closed corners are only
 function planOf(S, lines) { const key = [S.L, S.w, S.main, S.fast, S.fastRope, ...S.pieces.map((p) => `${p.k}${p.x}_${p.y}${p.flip}${p.rope}`)].join('|'); if (key !== planKey) { planKey = key; planWas = layout(S, lines); } return planWas; }
 
 // ---------- one frame. See main.js, which fills in `s`. ----------
+const inLounge = (p) => p.st === SERVED && !p.moving && !!p.line?.startsWith('lounge');
 export function draw(ctx, v, s, W, H, dpr) {
   g = ctx; const { S, d } = s, t = s.t, calm = s.calm, fine = v.zoom > 0.42, z = v.zoom * dpr, items = [], k = s.alpha;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#b7d3c0'; g.fillRect(0, 0, W, H); g.setTransform(z, 0, 0, z, -v.camX * z, -v.camY * z);
@@ -210,7 +222,7 @@ export function draw(ctx, v, s, W, H, dpr) {
     for (let i = d.first || 0; i < d.next; i++) { const p = d.people[i]; if (p.st === GONE) continue;
       if (p.st === ABOARD) continue; if (p.st === SERVED && p.line?.startsWith('bath')) continue;
       const x = p.px + (p.x - p.px) * k; if (!seen(x)) continue; const y = p.py + (p.y - p.py) * k, [a, b] = P(x, y), dir = p.hx * axes.x[0] + p.hy * axes.y[0];
-      items.push([deep(x, y) + (p.st === SIT ? 3 : 0), () => person(a, b, { look: p.look, t, moving: p.moving, face: dir >= 0 ? 1 : -1, sit: p.st === SIT, bag: fine && p.st !== SIT, big: p.bag, fine, z: p.st === SIT ? 4 : 0 })]); }
+      items.push([deep(x, y) + (p.st === SIT ? 3 : 0), () => person(a, b, { look: p.look, t, moving: p.moving, face: dir >= 0 ? 1 : -1, sit: p.st === SIT || inLounge(p), bag: fine && p.st !== SIT && !inLounge(p), big: p.bag, fine, z: p.st === SIT ? 4 : 0 })]); }
     for (const c of d.cleaners) { const x = c.px + (c.x - c.px) * k, y = c.py + (c.y - c.py) * k, [a, b] = P(x, y); items.push([deep(x, y), () => person(a, b, { look: c.n * 5 + 2, t, moving: c.moving, face: c.hx * axes.x[0] + c.hy * axes.y[0] >= 0 ? 1 : -1, bag: false, vest: true, fine: true })]); }
   }
   if (near) itemsOutside(g, out, items, yard, v.zoom);
@@ -223,7 +235,7 @@ export function draw(ctx, v, s, W, H, dpr) {
   const r = Math.max(10, Math.min(14, v.zoom * 20));
   for (const [x, y, name, p, i] of signs) { const [a, b] = toScreen(v, x, y, 34), a2 = fly.find((f) => f[0] === p)?.[1], f = a2?.f, off = p.shut || p.from > S.day; dot('#fff', a, b, r + 2); dot(off ? '#6b7486' : shade(TAILS[i % 7], 0.72), a, b, r); g.font = `${Math.max(14, r * 1.2)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(name, a, b + 1);
     if (f && d) { const left = Math.max(0, f.dep - N.boardClose - d.t), all = N.boardOpen + 8; if (left < all) { g.strokeStyle = left < 5 ? '#ff9d6e' : '#ffd23f'; g.lineWidth = 4; g.beginPath(); g.arc(a, b, r + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left / all); g.stroke(); } if (v.zoom > 0.55 && left < N.boardOpen) pill(`${f.in} of ${f.n}`, upright ? a + r + 42 : a, upright ? b + 12 : b - r - 7, 'rgba(255,255,255,.94)', INK); } }
-  for (const p of S.pieces) if (KINDS[p.k].side === 'wall') { const [a, b] = toScreen(v, p.x + KINDS[p.k].size / 2, S.w + 1.95, 0); badge(p.k, a, b, r); }
+  for (const p of S.pieces) if (KINDS[p.k].side === 'wall') { const [a, b] = toScreen(v, ...signAt(S, p)); badge(p.k, a, b, r); if (p.k === 'lounge' && v.zoom > 0.5) { const q = d?.rt[keyOf(p)], n = q ? q.busy.filter(Boolean).length : 0; pill(d ? `${n} of ${N.lounge.at}` : `$${p.fee}`, upright ? a - 28 : a, b + r + (upright ? 12 : 22), d && d.t - (d.loungeFull ?? -99) < 8 ? '#ffe08a' : 'rgba(255,255,255,.94)', INK); } }
   if (S.fast) { const [a, b] = toScreen(v, 5.5, FASTROW + 0.5, 42); if (v.zoom > 0.5) pill('Fast Lane', Math.max(52, a), b, '#8a5a00'); }
   if (tix(S)) for (const kind in COUNTERS) if (tix(S)[COUNTERS[kind].n]) { const x = { desk: -6.5, kiosk: -6, drop: -1.5 }[kind], [a, b] = kind === 'kiosk' ? toScreen(v, x, 8.2) : toScreen(v, x, -0.3, 24); badge(kind, a, b, r); }
   if (tix(S)?.shut || S.pend.tickets) { const [a, b] = toScreen(v, -TW / 2, 4); if (a > -90 && a < W + 90) pill(S.pend.tickets ? 'Opens in the morning' : 'Closed', Math.max(90, Math.min(W - 90, a)), b, S.pend.tickets ? '#8a5a00' : '#4b5a75'); }

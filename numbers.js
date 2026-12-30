@@ -13,6 +13,13 @@ export const N = {
   // Lines: seconds of service, people served at once.
   security: 2.3, fastTime: 1.15, badge: 0.4, scanner: 0.65, // the better scanner multiplies lane time by this
   gateTime: 0.68, cafe: { time: 7, at: 2, earns: 5 }, shop: { time: 6.5, at: 2, earns: 8 }, bath: { time: 6, at: 2 },
+  // Lounges: a big room off the hall with an entry price. `at`: how many people fit. `need`: when it can be built. `fee`: the price a new one asks, and the most. `serve`: what food and drink for one guest cost.
+  // `least`: nobody goes in for less time than this. They leave so that they reach their gate `back` seconds after boarding begins, if the walk takes `slack` times as long as on an empty floor.
+  // `errand`: only for the forecast, about how long someone is busy in the ticket hall.
+  // What someone would pay: `purse` from the first number to the second, `spare` more for each second they could stay, and `fast` more if they fly with the Fast Lane and it is open.
+  // Comfort: guests add up to `lift` to it, all of it when `liftAt` of the people who fly were guests. People who find it full take some off: `away` for each tenth of the people who fly, at most `awayMost`.
+  // Advice: `busy` is the share of guests that may find it full before it says to ask more. `poor`: below this share of its places over the day it is called nearly empty. `gates`: from this many gates on the airline in New Wings suggests one.
+  lounge: { at: 20, need: { flown: 1400 }, fee: [6, 12], serve: 3, least: 12, errand: 15, back: 2, slack: 1.35, purse: [0, 8], spare: 0.05, fast: 4, lift: 0.8, liftAt: 0.25, away: 0.25, awayMost: 0.5, busy: 0.25, poor: 0.25, gates: 6 },
   muddle: 1.9, // gates, cafes and shops: service slows by this while people crowd around outside the line
   hurry: 0.25, hurryFrom: 0.4, swamp: 1.55, // security: staff work this much faster once the line is full, from this full on. With people outside the line it gets slower, up to this much
   slowDay: 0.95, // the forecast calls security fine only if it also copes when the staff are this much slower
@@ -35,9 +42,9 @@ export const N = {
   trouble: { missed: 0.08, lines: 0.04, big: 0.17 }, // when the advice puts mending first: this share of the people missed planes, or this share because of a line, or one thing in the evening's list hurt this much for each person
   deep: 400, // this much in the red, after two days at a loss, the evening says it will be hard to turn around
   fare: 6, hallDay: 1.8, start: { cleaners: 0, lanes: 2 },
-  price: { kiosk: 120, gate: 450, window: 250, bath: 200, cafe: 300, shop: 300, seats: 60, floor: 15, wide: 10, fast: 500, scanner: 750, ads: 150 },
+  price: { kiosk: 120, gate: 450, window: 250, bath: 200, cafe: 300, shop: 300, lounge: 900, seats: 60, floor: 15, wide: 10, fast: 500, scanner: 750, ads: 150 },
   priceBefore: { gate: 600, floor: 30 }, // what these cost before 2026-12-30: a day saved back then is played again at the prices of that day
-  day: { desk: 65, kiosk: 8, drop: 45, gate: 45, window: 5, bath: 10, cafe: 60, shop: 60, seats: 0, fast: 45, scanner: 20, lane: 90, cleaner: 60 },
+  day: { desk: 65, kiosk: 8, drop: 45, gate: 45, window: 5, bath: 10, cafe: 60, shop: 60, lounge: 220, seats: 0, fast: 45, scanner: 20, lane: 90, cleaner: 60 },
   back: 0.5, adsFill: 0.2,
   maxLong: 60, maxWide: 6, stepLong: 5, maxLanes: 5, maxCleaners: 4,
   // Stars and score
@@ -66,7 +73,7 @@ export const CHALLENGES = {
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['bath', 14]],
     story: 'Kettle City wants a new terminal for a new airline, Marigold Air. You get a bare hall to try it out in. The first year has no rent. After that, it goes up every year.',
     checks: [{ day: 4, gates: 5, pay: 1000 }, { day: 8, stars: 3, pay: 1250 }, { day: 12, flown: 3600, pay: 1500 }],
-    at: { tickets: { flown: 300 }, parking: { flown: 1100 }, baggage: { bags: 350 }, shuttle: { flown: 2700 } }, airline: 'Marigold Air', tail: '#f39a1e',
+    at: { tickets: { flown: 300 }, parking: { flown: 1100 }, baggage: { bags: 350 }, lounge: { flown: 1900 }, shuttle: { flown: 2700 } }, airline: 'Marigold Air', tail: '#f39a1e',
     goal: { gates: 10, stars: 2.8, flown: 4700 }, path: [[1, 3], [4, 5], [12, 10]], fit: { bath: 1.5, cafe: 2.6, shop: 3.4, window: 5, seats: 2.5 }, // for the advice in the evening about what comes first. `path`: day and gates. `fit`: how many gates share one of these
   },
 };
@@ -123,3 +130,5 @@ export const BAGGAGE = {
 };
 // In the order they are offered.
 UPGRADES.parking = PARK.ups.parking; UPGRADES.baggage = BAGGAGE.upgrade; UPGRADES.shuttle = PARK.ups.shuttle;
+// Everything a game offers one day, with a note in the morning, in this order. A lounge is no upgrade: it is a room like a café, and there can be more than one.
+export const OFFERS = ['tickets', 'parking', 'baggage', 'lounge', 'shuttle'];

@@ -267,8 +267,9 @@ function notes(S, o, r) { // what helped and what hurt, worst first, each with a
   return out.filter((q) => q.v > 1).sort((a, b) => b.v - a.v);
 }
 // What a save says about parking, made safe: anything missing, broken or out of range becomes what a new one has. Returns only `parking` and `shuttle`, and only if they were there.
+// A car left overnight in a row that was sold while the lot was closed stays in the save: it counts again if the row is bought back.
 export function cleanOutside(ups) {
-  const out = {}, whole = (v, a, b, or) => (Number.isInteger(v) && v >= a && v <= b ? v : or), few = (list, far, u) => (Array.isArray(list) ? list : []).filter((q, i, all) => Array.isArray(q) && Number.isInteger(q[0]) && Number.isFinite(q[1]) && real({ ups: { parking: u, shuttle: u } }, far, q[0]) && all.findIndex((e) => e?.[0] === q[0]) === i).map(([n, t]) => [n, t]);
+  const out = {}, whole = (v, a, b, or) => (Number.isInteger(v) && v >= a && v <= b ? v : or), few = (list, far, u) => (Array.isArray(list) ? list : []).filter((q, i, all) => Array.isArray(q) && Number.isInteger(q[0]) && Number.isFinite(q[1]) && real({ ups: { parking: { ...u, rows: K.most.rows }, shuttle: { ...u, rows: K.most.frows } } }, far, q[0]) && all.findIndex((e) => e?.[0] === q[0]) === i).map(([n, t]) => [n, t]);
   for (const k of ['parking', 'shuttle']) { const q = ups?.[k]; if (!q || typeof q !== 'object') continue; const u = JSON.parse(JSON.stringify(K.ups[k].start)); for (const [id, of] of Object.entries(KEYS)) if (of === k) u[field(id)] = whole(q[field(id)], K.least[id], K.most[id], u[field(id)]);
     u.days = whole(q.days, 0, 1e6, 0); if (Number.isFinite(q.trust)) u.trust = clamp(q.trust); if (q.shut) u.shut = true; if (k === 'parking') u.quick = !!q.quick; else { if (K.every.includes(q.every)) u.every = q.every; if (Array.isArray(q.line) && !checkLine(q.line)) u.line = q.line.slice(); } u.over = few(q.over, k === 'shuttle', u); out[k] = u; } return out;
 }

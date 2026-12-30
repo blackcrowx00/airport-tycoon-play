@@ -3,7 +3,7 @@ import { N, UPGRADES } from './numbers.js';
 import { makeRng } from './rng.js';
 import { moreComing, joinDay, stepJoined } from './parking.js';
 import { dropBag } from './baggage.js';
-import { makeWorld, field, standing, nooks, walled, T, X, Y, HX, SIZE, STRIDE, ROWS, DEEP, KINDS, DOOR, LANES, FASTROW, COUNTERS, CHUTE, TW, XM, DY, tix, keyOf } from './world.js';
+import { makeWorld, field, standing, nooks, walled, T, X, Y, HX, SIZE, STRIDE, ROWS, DEEP, KINDS, ends, lounges, DOOR, LANES, FASTROW, COUNTERS, CHUTE, TW, XM, DY, tix, keyOf } from './world.js';
 
 export const DT = N.tick;
 // What a person is doing.
@@ -65,7 +65,7 @@ export function refit(S, d) {
     const old = d.rt[l.key] || { q: [], busy: [], dirt: 0, spill: 0, shut: false };
     old.n = n; while (old.busy.length < Math.max(n, old.busy.length)) old.busy.push(null); rt[l.key] = old;
   }
-  d.rt = rt; d.help = helped(S); d.log.lanes = Math.max(d.log.lanes, S.lanes); if (d.hall) for (const k in COUNTERS) { const { n } = COUNTERS[k]; d.log.tix[n] = Math.max(d.log.tix[n] || 0, tix(S)[n]); }
+  d.rt = rt; if (d.w.lounges.length) d.log.lounge ||= { guests: 0, fees: 0, serve: 0, full: 0, dear: 0, sat: 0, most: 0 }; d.help = helped(S); d.log.lanes = Math.max(d.log.lanes, S.lanes); if (d.hall) for (const k in COUNTERS) { const { n } = COUNTERS[k]; d.log.tix[n] = Math.max(d.log.tix[n] || 0, tix(S)[n]); }
   d.seats = {}; d.rooms = {}; for (const p of S.pieces) { if (p.k === 'seats') d.seats[keyOf(p)] = { p, who: [null, null, null, null] }; if (p.k === 'gate') { const key = keyOf(p), at = d.w.gateSeats[key], tiles = nooks(d.w, p.x); d.seats[key] = { p, gate: true, at, who: at.flatMap((t) => (t < 0 ? [false, false] : [null, null])) }; d.rooms[key] = { tiles, who: tiles.map(() => null) }; } }
   for (const p of live) {
     p.nook = -1;
@@ -99,6 +99,19 @@ function counterFor(d, p) {
   const guess = (k) => { const l = d.w.byKey[k], r = d.rt[k]; if (!l) return 1e6; let n = r.q.length + 1; for (let i = d.first || 0; i < d.next; i++) { const q = d.people[i]; if (q.st === WALK && q !== p && q.goal?.line === k) n++; } return walkTime(d, p, l.rope.at(-1)) + l.rope.length / N.linePace * 0.6 + n / r.n * hallTime(d.help, k) * muddled(n, l.cap) + hallTime(d.help, k); };
   if (!d.w.byKey.desk) return null; const desk = guess('desk'), quick = p.odd ? 1e6 : p.ticket ? guess('kiosk') + (p.bag ? guess('drop') : 0) : guess('drop'); return quick < desk ? (p.ticket ? 'kiosk' : 'drop') : 'desk';
 }
+// Lounges. What someone would pay to sit in one for this many seconds, in dollars. No dice: it follows from who they are, so nothing else about the day changes.
+export const wouldPay = (S, p, stay) => N.lounge.purse[0] + (N.lounge.purse[1] - N.lounge.purse[0]) * ((p.look % 997) / 996) + N.lounge.spare * stay + (S.fast && p.badge ? N.lounge.fast : 0);
+const leaveAt = (d, p) => d.flights[p.f].dep - N.boardOpen + N.lounge.back; // when a guest wants to be at the gate
+const loungeLoad = (d, key, soon = 0) => { const r = d.rt[key]; let n = r.q.length; for (const p of r.busy) if (p && p.timer > soon) n++; for (let i = d.first || 0; i < d.next; i++) { const p = d.people[i]; if (p.st === WALK && p.goal?.line === key) n++; } return n; }; // inside, in line, and on the way. `soon`: whoever leaves within these seconds doesn't count
+function loungeFor(S, d, p, gate) { // asked once, when someone is free to choose. A place is kept for whoever sets out for it
+  let best = null, top = -1, dear = false, full = false;
+  for (const l of d.w.lounges) {
+    if (!can(d, p, l.rope.at(-1))) continue; const way = walkTime(d, p, l.rope.at(-1)), stay = leaveAt(d, p) - d.t - way - walkTimeFrom(d, l.exit, gate.rope.at(-1), p.pace) * N.lounge.slack; if (stay < N.lounge.least) continue;
+    const joy = wouldPay(S, p, stay) - l.p.fee; if (joy < 0) dear = true; else if (loungeLoad(d, l.key, way) >= N.lounge.at) full = true; else if (joy > top) { top = joy; best = l; }
+  }
+  if (best) { p.lounge = 2; p.fee = best.p.fee; d.log.lounge.most = Math.max(d.log.lounge.most, loungeLoad(d, best.key) + 1); return best; } if (full || dear) { p.lounge = 1; d.log.lounge[full ? 'full' : 'dear']++; if (full) { say(p, 'lounge-full'); d.loungeFull = d.t; } } return null;
+}
+export const loungeSeat = (i) => [0.75 + (i >> 1) * 0.51, i & 1 ? 0.62 : 1.32]; // where guest number i sits, from the room's corner by the hall
 export function decide(S, d, p) {
   const gate = d.w.byKey['gate' + p.g], f = d.flights[p.f]; leaveSeat(d, p);
   if (!p.air) {
@@ -110,7 +123,8 @@ export function decide(S, d, p) {
   if (!gate) { p.st = GONE; return; }
   if (d.t >= f.dep - N.boardOpen + (p.look % 30) / 10) return toLine(d, p, gate.key);
   const spare = timeLeft(d, p) - walkTime(d, p, gate.rope.at(-1)) - N.margin;
-  const wants = [['food', 'cafe'], ['wc', 'bath'], ['shop', 'shop']].filter(([n]) => p[n] > (n === 'wc' ? N.want * 1.05 : N.want)).sort((a, b) => p[b[0]] - p[a[0]]);
+  if (d.w.lounges.length && !p.lounge) { const l = loungeFor(S, d, p, gate, f); if (l) return toLine(d, p, l.key); }
+  const wants = p.lounge === 3 ? [] /* straight to the plane */ : [['food', 'cafe'], ['wc', 'bath'], ['shop', 'shop']].filter(([n]) => p[n] > (n === 'wc' ? N.want * 1.05 : N.want)).sort((a, b) => p[b[0]] - p[a[0]]);
   for (const [need, k] of wants) {
     let best = null, cost = 1e9, any = false;
     for (const l of d.w.lines) if (l.k === k && !p.skip[l.key] && can(d, p, l.rope.at(-1))) {
@@ -122,7 +136,7 @@ export function decide(S, d, p) {
     if (best) return toLine(d, p, best.key);
     if (p.sayT <= 0) say(p, any ? 'rush-' + need : 'no-' + need);
   }
-  if (!p.looked && spare > 7) for (const w of S.pieces) if (w.k === 'window') { // stop at a view that's roughly on the way
+  if (!p.looked && spare > 7 && p.lounge !== 3) for (const w of S.pieces) if (w.k === 'window') { // stop at a view that's roughly on the way
     const t = T(w.x + p.look % 5, 0), f0 = d.w.solid[t] ? -1 : field(d.w, t)[tileOf(p)]; if (f0 > 0 && f0 / 10 / p.pace < Math.min(6, spare / 2) && p.look % 3) { p.goal = { look: w.x, tile: t }; p.st = WALK; p.looked = true; return; }
   }
   const sit = (key, slot, tile) => { p.seat = key; p.slot = slot; d.seats[key].who[slot] = p; p.goal = { seat: key, tile }; p.st = WALK; };
@@ -198,14 +212,14 @@ function runLine(S, d, l) {
   const muddle = room || desk ? muddled(q.length, cap) : over > 0 ? N.muddle : 1;
   for (let i = 0; i < r.busy.length; i++) {
     const p = r.busy[i];
-    if (p) { p.timer -= DT; p.moving = false; const [x, y] = serveAt(l, i, p); step(p, x, y, 2.2 * DT); if (p.timer <= 0) { r.busy[i] = null; served(S, d, l, p); } } else if (i < r.n && q.length && !r.shut) {
+    if (p) { p.timer -= DT; p.moving = false; if (l.k === 'lounge') { d.log.seat += DT; d.log.lounge.sat += DT; } const [x, y] = serveAt(l, i, p); step(p, x, y, 2.2 * DT); if (p.timer <= 0) { r.busy[i] = null; served(S, d, l, p); } } else if (i < r.n && q.length && !r.shut) {
       const f = q[0]; if (!f.inR || f.pos > 0.35) continue; q.shift(); r.busy[i] = f; f.st = SERVED; f.slot = i; f.fromWait = f.wait;
       f.timer = l.k === 'gate' ? N.gateTime : l.k === 'main' ? N.security * (S.scanner ? N.scanner : 1) : l.k === 'fast' ? N.fastTime * (S.scanner ? N.scanner : 1) : COUNTERS[l.k] ? hallTime(d.help, l.k) : N[l.k].time;
-      f.timer *= muddle; if (desk) { d.log.tixWait += f.wait; d.log.tixN++; d.log.tixWorst = Math.max(d.log.tixWorst, f.wait); } if (room) { d.log.secWait += f.wait; d.log.secN++; d.log.secWorst = Math.max(d.log.secWorst, f.wait); }
+      if (l.k === 'lounge') { const g = d.w.byKey['gate' + f.g], q = d.log.lounge; f.timer = Math.max(3, leaveAt(d, f) - d.t - (g ? walkTimeFrom(d, l.exit, g.rope.at(-1), f.pace) * N.lounge.slack : 0)); q.guests++; q.fees += f.fee; q.serve += N.lounge.serve; if (f.fee) event(d, { k: 'cash', x: X(l.front) + 0.5, y: Y(l.front), n: f.fee }); } else f.timer *= muddle; if (desk) { d.log.tixWait += f.wait; d.log.tixN++; d.log.tixWorst = Math.max(d.log.tixWorst, f.wait); } if (room) { d.log.secWait += f.wait; d.log.secN++; d.log.secWorst = Math.max(d.log.secWorst, f.wait); }
     }
   }
-  if (l.k === 'cafe' || l.k === 'shop' || l.k === 'bath') for (let k = q.length - 1; k >= 0; k--) { // some give up, some run out of time
-    const p = q[k], late = timeLeft(d, p) - walkTimeFrom(d, l.rope.at(-1), d.w.byKey['gate' + p.g]?.rope.at(-1) ?? l.front, p.pace) < 3;
+  if (l.k === 'cafe' || l.k === 'shop' || l.k === 'bath' || l.k === 'lounge') for (let k = q.length - 1; k >= 0; k--) { // some give up, some run out of time
+    const p = q[k], late = timeLeft(d, p) - walkTimeFrom(d, l.k === 'lounge' ? l.exit : l.rope.at(-1), d.w.byKey['gate' + p.g]?.rope.at(-1) ?? l.front, p.pace) < 3;
     if ((late && !p.stubborn) || (k >= cap && l.k !== 'bath' && p.r() < N.giveUp * DT) || r.shut) { q.splice(k, 1); p.st = WALK; p.line = null; p.goal = null; p.inR = false; p.skip[l.key] = 1; p.tx = p.x; p.ty = p.y; if (!r.shut) { say(p, late ? 'late' : 'quit'); if (!late) d.log.quit[l.key] = (d.log.quit[l.key] || 0) + 1; } }
   }
 }
@@ -216,7 +230,7 @@ export function onRope(rope, pos, side) {
 export function serveAt(l, i, p) { // where someone stands while being served
   const c = COUNTERS[l.k]; if (c) return [c.x[i] + 0.5, c.y];
   if (l.k === 'main') return [5.3 + 1.2 * (1 - Math.max(0, p.timer) / N.security), LANES[i] + 0.5]; if (l.k === 'fast') return [5.3 + 1.2 * (1 - Math.max(0, p.timer) / N.fastTime), FASTROW + 0.5];
-  if (l.k === 'gate') return [l.x + 2.5, -DEEP - 0.4]; const y = Y(l.front) + 1.3; return [l.x + 0.9 + i * (KINDS[l.k].size - 1.6) / Math.max(1, N[l.k].at - 1), y];
+  if (l.k === 'gate') return [l.x + 2.5, -DEEP - 0.4]; if (l.k === 'lounge') { const [a, b] = loungeSeat(i); return [l.x + a, Y(l.front) + 1 + b]; } const y = Y(l.front) + 1.3; return [l.x + 0.9 + i * (KINDS[l.k].size - 1.6) / Math.max(1, N[l.k].at - 1), y];
 }
 function served(S, d, l, p) {
   d.log.served[l.key] = (d.log.served[l.key] || 0) + 1; p.line = null; p.st = WALK; p.goal = null; p.inR = false;
@@ -227,6 +241,7 @@ function served(S, d, l, p) {
   if (l.k === 'main' || l.k === 'fast') { p.air = true; p.x = 6.6; p.y = Math.floor(p.y) + 0.5; p.tx = p.x; p.ty = p.y; const v = walkTime(d, p, d.w.byKey['gate' + p.g]?.rope.at(-1) ?? l.front); p.lWalk = v; d.log.walk += v; d.log.walkN++; say(p, p.fromWait > 14 ? 'sec-slow' : 'sec-ok'); if (p.fromWait > 14) p.happy -= 0.5; return; }
   p.x = X(l.exit) + 0.5; p.y = Y(l.exit) + 0.9; p.tx = p.x; p.ty = Y(l.exit) + 0.5;
   if (l.k === 'bath') { p.wc = 0; p.had.wc = 1; const r = d.rt[l.key]; r.dirt = Math.min(1.2, r.dirt + N.bathUse); p.happy += r.dirt > 0.6 ? -0.6 : 0.3; say(p, r.dirt > 0.6 ? 'wc-bad' : 'wc-ok'); if (r.dirt >= N.bathShut && !r.shut) { r.shut = true; event(d, { k: 'shut', x: l.x + 2, y: Y(l.exit) }); } return; }
+  if (l.k === 'lounge') { p.lounge = 3; p.food = p.wc = p.rest = 0; p.had.food = p.had.wc = 1; p.happy += 1.5; say(p, 'lounge-out'); return; } // fed, rested, and there is a bathroom inside
   const c = N[l.k]; if (l.k === 'cafe') { p.food = 0; p.had.food = 1; p.wc = Math.min(1, p.wc + 0.15); p.trash = N.litterFood; d.log.food += c.earns; say(p, 'ate'); } else { p.shop = 0; p.had.shop = 1; d.log.shop += c.earns; say(p, 'bought'); }
   p.happy += 0.5; event(d, { k: 'cash', x: p.x, y: p.y, n: c.earns });
 }
@@ -313,6 +328,19 @@ export function forecast(S, d = null, ahead = 1e9, pace = 1) {
   const out = { people: who.length, wait, at, peak: Math.round(peak), room: capM, level: wait < N.secOk ? 0 : wait < N.secLimit ? 1 : 2, hall };
   if (pace === 1 && (!out.level || hall?.level === 0)) { const slow = forecast(S, d, ahead, N.slowDay); if (!out.level && slow.level > 1) Object.assign(out, slow, { wait, level: 1, hall }); if (hall?.level === 0 && slow.hall.level > 1) out.hall = { ...slow.hall, wait: hall.wait, level: 1 }; } // fine only if a slightly slower day is fine too: a short line can tip over at once
   return out;
+}
+// The lounges on the next day: who will really come, one by one, how long they will be at security, what they would pay, and whether there is still a place. It knows the bookings but not the crowds in the hall, so it says "about".
+export function loungeAhead(S) {
+  const L = N.lounge, s = { ...S, adsToday: S.ads, ...(S.pend.tickets ? { ups: { ...S.ups, tickets: UPGRADES.tickets.start } } : {}) }, { flights, people } = makeDay({ ...s, pieces: S.pieces.filter((p) => p.k === 'gate' && !(p.from > S.day)).sort((a, b) => a.x - b.x) }, true);
+  const h = !!tix(s), k = S.scanner || S.pend.scanner ? N.scanner : 1, fast = S.fast || S.pend.fast, rooms = lounges(S).map((p) => { const [a, b] = ends(S, p); return { key: keyOf(p), fee: p.fee, a: X(a), b: X(b), out: [], guests: 0 }; }), sum = { guests: 0, fees: 0, serve: 0, full: 0, dear: 0, flown: people.length };
+  let main = 0, quick = 0; const who = people.map((p) => { const at = p.at + 5.5 + (h ? N.tickets.walk + (p.ticket || p.bag ? N.lounge.errand : 0) : 0); return { p, at }; }).sort((a, b) => a.at - b.at || a.p.id - b.p.id);
+  for (const q of who) { const f = fast && q.p.badge && quick <= Math.max(q.at, main) + 3, each = (f ? N.fastTime : N.security) * k; if (f) { quick = Math.max(q.at, quick) + each; q.at = quick; } else { main = Math.max(q.at, main) + each / S.lanes; q.at = main + each * (1 - 1 / S.lanes); } }
+  who.sort((a, b) => a.at - b.at || a.p.id - b.p.id); for (const { p, at } of who) {
+    const end = flights[p.f].dep - N.boardOpen + L.back; let best = null, top = -1, dear = false, full = false, till = 0;
+    for (const r of rooms) { const there = at + 2 + Math.abs(r.a - 6.5) / p.pace * 1.25, stay = end - there - (Math.abs(r.b - p.g - 2) + 4) / p.pace * L.slack; if (stay < L.least) continue; const joy = wouldPay({ fast }, p, stay) - r.fee; r.out = r.out.filter((t) => t > at); if (joy < 0) dear = true; else if (r.out.filter((t) => t > there).length >= L.at) full = true; else if (joy > top) { top = joy; best = r; till = there + stay; } }
+    if (best) { best.out.push(till); best.guests++; sum.guests++; sum.fees += best.fee; sum.serve += L.serve; } else if (full) sum.full++; else if (dear) sum.dear++;
+  }
+  return { ...sum, by: Object.fromEntries(rooms.map((r) => [r.key, r.guests])) };
 }
 // The bags of the next day, and when each comes down to the baggage level: the ticket hall played through as in `forecast`.
 export function bagsDown(S) {

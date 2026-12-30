@@ -3,34 +3,34 @@
 // A version is stored whole and checked file by file, or not at all. A new one waits until no page has the game open, or
 // until the player asks for it on the start screen, so two versions never mix. Saves live elsewhere and are never touched.
 // <list>
-const VERSION = 'f4e441e2de6ce8bb';
+const VERSION = 'ca253a714d91984a';
 const FILES = {
   'baggage-ui.js': '6ec2bb058f821aed',
   'baggage-view.js': '685067980cfad659',
   'baggage.js': '2abecf7d299cddf9',
   'fonts/OpenDyslexic-OFL.txt': '797cb441b593b332',
   'fonts/opendyslexic-latin-400-normal.woff2': 'f007004af3cda5d8',
-  'game.js': '2d35c2f660e8ac1e',
+  'game.js': 'c9141705ae80c517',
   'icons/icon-180.png': '4cd429ec2218f056',
   'icons/icon-192.png': '6434f85b005073aa',
   'icons/icon-512.png': '62790b2566bdab3d',
   'icons/maskable-512.png': 'ee84e0ee2a1ee10d',
-  'index.html': '8c48036dfee9f71c',
+  'index.html': '7a251e4674e7bf43',
   'intro.js': '72046e61ce47fd09',
-  'main.js': '3ab3aa8cea4003bb',
+  'main.js': '90a24c21de8f6813',
   'manifest.webmanifest': 'da37f44d704cdf14',
-  'numbers.js': '2afe4926359631d5',
+  'numbers.js': '7e4e8c681deabc18',
   'offline.js': '681e73a34fd1ef56',
   'parking-view.js': '91e8822fc2f2bb49',
-  'parking.js': 'e94b8c364be1e103',
-  'render.js': '9c243147f80cbfdd',
+  'parking.js': '080f62b7be5c146b',
+  'render.js': '5c3d2d033e57bbff',
   'rng.js': '4e77c1e2cc3844c8',
   'saves.js': 'b2e62abb0e8a7d87',
-  'sim.js': 'f7c2cc3f5d71476f',
+  'sim.js': 'e0d0b4f7fc95d655',
   'sound.js': '55886c20d30603e7',
   'view.js': 'b79f28987d531c55',
-  'words.js': 'e142f0acbbf8bdf9',
-  'world.js': 'e3760cf82dc632bf',
+  'words.js': '665478bb9ad4794e',
+  'world.js': '156995627285c53c',
 };
 // </list>
 const HERE = self.registration.scope, MINE = `airport-terminal ${new URL(HERE).pathname} `, CACHE = MINE + VERSION; // the folder is in the name: other games may share the address

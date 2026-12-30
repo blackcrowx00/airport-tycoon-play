@@ -11,7 +11,7 @@ export const refile = (t, from) => ((t / from) | 0) * STRIDE + (from > 60 && t %
 export const KINDS = {
   gate: { name: 'Gate', side: 'run', size: 5 }, window: { name: 'Big window', side: 'run', size: 5 },
   bath: { name: 'Bathroom', side: 'wall', size: 4 }, cafe: { name: 'Café', side: 'wall', size: 4 }, shop: { name: 'Shop', side: 'wall', size: 3 },
-  seats: { name: 'Seats', side: 'floor', size: 2 },
+  seats: { name: 'Seats', side: 'floor', size: 2 }, lounge: { name: 'Lounge', side: 'wall', size: 6 },
 };
 // What stands in every gate room, counted from its left end: the door in the middle of the far wall, the desk beside it, seats along both sides. Two people sit on a seat tile.
 export const GATE = { door: [2, -DEEP], desk: [[0, -DEEP], [1, -DEEP]], seats: [[0, -3], [4, -3], [0, -2], [4, -2]] };
@@ -30,6 +30,7 @@ export function isFloor(S, x, y) {
   if (x < HX) return x !== 5;
   return x < HX + S.L && y < S.w;
 }
+export const lounges = (S) => S.pieces.filter((p) => p.k === 'lounge');
 export function ends(S, p) { // where a line starts, and where people come out
   const y = S.w - 1, a = T(p.x, y), b = T(p.x + KINDS[p.k].size - 1, y);
   return p.flip ? [b, a] : [a, b];
@@ -40,7 +41,7 @@ export function linesOf(S) { // everything that serves people one after another
   const h = tix(S); if (h) for (const k in COUNTERS) if (h[COUNTERS[k].n] > 0) out.push({ key: k, k, x: X(COUNTERS[k].front), front: COUNTERS[k].front, rope: [COUNTERS[k].front, ...h.lines[k]] });
   for (const p of S.pieces) {
     if (p.k === 'gate') out.push({ key: keyOf(p), k: 'gate', x: p.x, p, front: T(p.x + GATE.door[0], GATE.door[1]), rope: [T(p.x + GATE.door[0], GATE.door[1]), ...(p.rope || [])] });
-    else if (p.k === 'cafe' || p.k === 'shop' || p.k === 'bath') { const [a, b] = ends(S, p); out.push({ key: keyOf(p), k: p.k, x: p.x, p, front: a, exit: b, rope: [a, ...(p.rope || [])] }); }
+    else if (p.k === 'cafe' || p.k === 'shop' || p.k === 'bath' || p.k === 'lounge') { const [a, b] = ends(S, p); out.push({ key: keyOf(p), k: p.k, x: p.x, p, front: a, exit: b, rope: [a, ...(p.rope || [])] }); }
   }
   return out;
 }
@@ -150,7 +151,7 @@ export function spots(S, k) { // every place this piece could go
 export function makeWorld(S) {
   const lines = linesOf(S), { solid, room, seats } = layout(S, lines);
   const w = { solid, room, gateSeats: seats, lines, byKey: Object.fromEntries(lines.map((l) => [l.key, l])), fields: new Map(), standCache: new Map(), hall: S.L * S.w };
-  for (const l of lines) l.cap = l.rope.length * 2;
+  for (const l of lines) l.cap = l.rope.length * 2; w.lounges = lines.filter((l) => l.k === 'lounge');
   w.free = new Uint8Array(STRIDE); for (let x = HX; x < HX + S.L; x++) for (let y = 0; y < S.w; y++) if (!solid[T(x, y)]) w.free[x]++; // open floor in each column of the hall
   return w;
 }
