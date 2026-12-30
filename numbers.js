@@ -54,22 +54,44 @@ export const N = {
   profitTen: 1200, // a day's profit that earns 10 of 10
 };
 export const CHALLENGES = {
+  // `level` and the days are said on the start screen, which lists the challenges in the order they have here: from easy to hard.
   pebble: {
-    name: 'Pebble Cove', kind: 'New', days: 8, seed: 11, L: 20, w: 4, money: 1500, appeal: 50, loan: 0,
+    name: 'Pebble Cove', kind: 'New', level: 'Easy', days: 8, seed: 11, L: 20, w: 4, money: 1500, appeal: 50, loan: 0,
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['bath', 12], ['seats', 9, 2], ['seats', 19, 2]],
     story: 'A small town by the sea has a brand new terminal. Show that it can grow.',
     goal: { gates: 4, stars: 3, flown: 1250 },
   },
+  // Small and quiet: two gates earn little, and the window stands where a gate could go.
+  lobster: {
+    name: 'Lobster Point', kind: 'Small', level: 'Easy', days: 8, seed: 53, L: 20, w: 4, money: 1500, appeal: 50, loan: 0,
+    pieces: [['gate', 8], ['gate', 13], ['window', 23], ['bath', 12]],
+    story: 'Two gates, one bathroom and a great view. Two gates earn little, so grow one step at a time.',
+    goal: { gates: 4, stars: 3, flown: 1000 },
+  },
+  // The other way round: a full house from the start, with little money and two lanes. The stars can only be lost.
+  ferry: {
+    name: 'Ferry Flats', kind: 'Busy', level: 'Medium', days: 8, seed: 59, L: 25, w: 4, money: 900, appeal: 95, loan: 0,
+    pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['bath', 12]],
+    story: 'The ferry stopped running, so planes are full from the very first day. Can your terminal take it?',
+    goal: { gates: 5, stars: 3, flown: 1600 },
+  },
   last: {
-    name: 'Last Call', kind: 'Failing', days: 4, seed: 23, L: 50, w: 4, money: 1200, appeal: 39, loan: 150,
+    name: 'Last Call', kind: 'Failing', level: 'Medium', days: 4, seed: 23, L: 50, w: 4, money: 1200, appeal: 39, loan: 150,
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['gate', 28], ['gate', 33], ['gate', 38], ['gate', 43], ['gate', 48], ['bath', 24]],
     story: 'Too many gates, one bathroom, nothing to eat and a loan to repay. Save it.',
     goal: { stars: 3, profitDays: [3, 4] },
   },
+  // Every place on the runway wall is taken, and the loan eats more than the three gates bring in.
+  creek: {
+    name: 'Thirsty Creek', kind: 'In debt', level: 'Medium', days: 12, seed: 61, L: 15, w: 4, money: 2000, appeal: 50, loan: 400,
+    pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['bath', 12]],
+    story: 'A tiny hall, nothing to drink and a very large loan. The bank takes $400 every day, so make each dollar count.',
+    goal: { gates: 4, stars: 3.2, profitDays: [11, 12] },
+  },
   // Made for large terminals. `rent`: what the city asks each day, by year; the last one goes on. `checks`: on these evenings the airline looks at the same things a goal can ask for, and pays if they are all there.
   // `at`: upgrades that are offered earlier here than in `UPGRADES`. `after`: a good one to play first. Nothing is ever locked. `tail`: the color of the airline's planes.
   wings: {
-    name: 'New Wings', kind: 'Trial', after: 'pebble', days: 16, seed: 37, L: 30, w: 4, money: 2000, appeal: 45, loan: 0, rent: [0, 550, 1100, 1650],
+    name: 'New Wings', kind: 'Trial', level: 'Hard', after: 'pebble', days: 16, seed: 37, L: 30, w: 4, money: 2000, appeal: 45, loan: 0, rent: [0, 550, 1100, 1650],
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['bath', 14]],
     story: 'Kettle City wants a new terminal for a new airline, Marigold Air. You get a bare hall to try it out in. The first year has no rent. After that, it goes up every year.',
     checks: [{ day: 4, gates: 5, pay: 1000 }, { day: 8, stars: 3, pay: 1250 }, { day: 12, flown: 3600, pay: 1500 }],
@@ -78,7 +100,7 @@ export const CHALLENGES = {
   },
   // A big old airport with everything there and everything set up wrongly. `given`: how it is on the first morning, on top of `pieces`. Lines and belts are lists of [x, y]; the belts go from corner to corner, in tiles of the floor below. `litter`: how dirty the floor is, 0 to 1. The upgrades say only what differs from new.
   muddle: {
-    name: 'Grand Muddle', kind: 'Rescue', after: 'pebble', days: 10, seed: 41, L: 50, w: 4, money: 2000, appeal: 34, loan: 1200,
+    name: 'Grand Muddle', kind: 'Rescue', level: 'Hard', after: 'pebble', days: 10, seed: 41, L: 50, w: 4, money: 2000, appeal: 34, loan: 1200,
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['gate', 28], ['gate', 33], ['gate', 38], ['gate', 43], ['gate', 48, 0, { shut: true }], ['gate', 53, 0, { shut: true }], ['bath', 40, 0, { dirt: 0.6 }], ['cafe', 14], ['cafe', 46], ['shop', 30], ['seats', 11, 1], ['seats', 11, 2]],
     given: {
       lanes: 2, cleaners: 0, fast: true, main: [[4, 1], [4, 0]], litter: 0.5, flown: 0, bags: 0,
@@ -97,6 +119,7 @@ export const CHALLENGES = {
 export const UPGRADES = {
   tickets: { name: 'Ticket hall', at: { flown: 500 }, price: 1000, day: 40, start: { days: 0, desks: 2, machines: 0, drops: 0, lines: { desk: [], kiosk: [], drop: [] } } },
 };
+export const DAY_TAKES = 5; // minutes that a day takes to play, with the building before it. A guess, for the start screen
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 // Parking and shuttles: every number for web/parking.js. Seconds are game seconds, money is dollars, distances are tiles.
 export const PARK = {

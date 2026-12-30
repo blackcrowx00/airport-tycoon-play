@@ -3,7 +3,7 @@
 // A version is stored whole and checked file by file, or not at all. A new one waits until no page has the game open, or
 // until the player asks for it on the start screen, so two versions never mix. Saves live elsewhere and are never touched.
 // <list>
-const VERSION = 'ab570ec206b3eadf';
+const VERSION = 'a5fe486b9da3a51f';
 const FILES = {
   'baggage-ui.js': '6ec2bb058f821aed',
   'baggage-view.js': '685067980cfad659',
@@ -15,11 +15,11 @@ const FILES = {
   'icons/icon-192.png': '6434f85b005073aa',
   'icons/icon-512.png': '62790b2566bdab3d',
   'icons/maskable-512.png': 'ee84e0ee2a1ee10d',
-  'index.html': '5d21c01610125c02',
+  'index.html': '87345ae1969d4ff1',
   'intro.js': '72046e61ce47fd09',
-  'main.js': '9253d0aa66fa7b9b',
+  'main.js': '3c8731a341dcd279',
   'manifest.webmanifest': 'da37f44d704cdf14',
-  'numbers.js': '6a7381f22459b338',
+  'numbers.js': '7651f34063b95556',
   'offline.js': '681e73a34fd1ef56',
   'parking-view.js': '371204216dc31315',
   'parking.js': '551afe8b2477d4d5',
