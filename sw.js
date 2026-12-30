@@ -3,9 +3,9 @@
 // A version is stored whole and checked file by file, or not at all. A new one waits until no page has the game open, or
 // until the player asks for it on the start screen, so two versions never mix. Saves live elsewhere and are never touched.
 // <list>
-const VERSION = '59282b4e3d5ba39f';
+const VERSION = 'f4e441e2de6ce8bb';
 const FILES = {
-  'baggage-ui.js': '5aabbc4a15aa167e',
+  'baggage-ui.js': '6ec2bb058f821aed',
   'baggage-view.js': '685067980cfad659',
   'baggage.js': '2abecf7d299cddf9',
   'fonts/OpenDyslexic-OFL.txt': '797cb441b593b332',
@@ -15,9 +15,9 @@ const FILES = {
   'icons/icon-192.png': '6434f85b005073aa',
   'icons/icon-512.png': '62790b2566bdab3d',
   'icons/maskable-512.png': 'ee84e0ee2a1ee10d',
-  'index.html': 'd8346f79525322e2',
+  'index.html': '8c48036dfee9f71c',
   'intro.js': '72046e61ce47fd09',
-  'main.js': 'c7db864855c189e8',
+  'main.js': '3ab3aa8cea4003bb',
   'manifest.webmanifest': 'da37f44d704cdf14',
   'numbers.js': '2afe4926359631d5',
   'offline.js': '681e73a34fd1ef56',
@@ -25,7 +25,7 @@ const FILES = {
   'parking.js': 'e94b8c364be1e103',
   'render.js': '9c243147f80cbfdd',
   'rng.js': '4e77c1e2cc3844c8',
-  'saves.js': 'a6bda59abb6a8853',
+  'saves.js': 'b2e62abb0e8a7d87',
   'sim.js': 'f7c2cc3f5d71476f',
   'sound.js': '55886c20d30603e7',
   'view.js': 'b79f28987d531c55',
