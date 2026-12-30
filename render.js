@@ -45,11 +45,12 @@ const ICON = {
   kiosk: (x, y) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 6, y - 8, 12, 9, 2); g.fill(); g.fillRect(x - 1.5, y, 3, 6); g.fillRect(x - 5, y + 5, 10, 2.4); g.fillStyle = COLOR.kiosk; g.fillRect(x - 3.6, y - 5.6, 7.2, 4.2); },
   drop: (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(x - 2.6, y - 8, 5.2, 4); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 8, y - 4.5, 16, 11, 2); g.fill(); line(COLOR.drop, 1.6, [[x - 4, y - 4], [x - 4, y + 6]], 'butt'); line(COLOR.drop, 1.6, [[x + 4, y - 4], [x + 4, y + 6]], 'butt'); },
   tickets: (x, y) => ICON.desk(x, y),
+  baggage: (x, y) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 7, y - 4, 14, 9, 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.strokeRect(x - 3, y - 7, 6, 3); line('#fff', 2.2, [[x - 8, y + 8], [x + 8, y + 8]]); },
   main: (x, y) => { line('#fff', 2.6, [[x - 7, y + 6], [x - 7, y - 5], [x, y - 5], [x, y + 5], [x + 7, y + 5], [x + 7, y - 4]]); line('#fff', 2.6, [[x + 3.8, y - 2], [x + 7, y - 6], [x + 10, y - 2]]); },
   long: (x, y) => { line('#fff', 2.6, [[x - 7, y], [x + 7, y]]); line('#fff', 2.6, [[x + 3, y - 4], [x + 7, y], [x + 3, y + 4]]); line('#fff', 2.6, [[x - 7, y - 6], [x - 7, y + 6]]); },
   wide: (x, y) => { line('#fff', 2.6, [[x, y - 7], [x, y + 7]]); line('#fff', 2.6, [[x - 4, y - 3], [x, y - 7], [x + 4, y - 3]]); line('#fff', 2.6, [[x - 4, y + 3], [x, y + 7], [x + 4, y + 3]]); },
 };
-export const COLOR = { gate: '#3b5b92', window: '#2f7ea6', bath: '#2f6f94', cafe: '#a4511c', shop: '#8e3b7e', seats: '#22756f', long: '#4b5a75', wide: '#4b5a75', main: '#3e4c96', fast: '#8a5a00', tickets: '#1f6b45', desk: '#1f6b45', kiosk: '#5f4aa8', drop: '#8f4f12' };
+export const COLOR = { gate: '#3b5b92', window: '#2f7ea6', bath: '#2f6f94', cafe: '#a4511c', shop: '#8e3b7e', seats: '#22756f', long: '#4b5a75', wide: '#4b5a75', main: '#3e4c96', fast: '#8a5a00', tickets: '#1f6b45', baggage: '#7a4a12', desk: '#1f6b45', kiosk: '#5f4aa8', drop: '#8f4f12' };
 const KIND_FLOOR = { cafe: '#f3c79a', shop: '#e6bfe0', bath: '#b9dcec' };
 function badge(k, x, y, r = 13) { dot('#fff', x, y, r + 2); dot(COLOR[k], x, y, r); g.save(); g.translate(x, y); g.scale(r / 13, r / 13); ICON[k](0, 0); g.restore(); }
 export function thumb(cv, k) { const S = 3; cv.width = 34 * S; cv.height = 34 * S; g = cv.getContext('2d'); g.setTransform(S, 0, 0, S, 0, 0); badge(k, 17, 17, 14); }

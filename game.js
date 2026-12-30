@@ -1,6 +1,7 @@
 // The whole game apart from the page: building, money, goals, evenings, and a save that replays the day. No DOM.
 import { N, CHALLENGES, UPGRADES } from './numbers.js';
 import { KINDS, check, settle, spots, canGrow, keyOf, sortPieces, drawTo, linesOf, isFloor, gatePath, refile, STRIDE, T, X, Y, HX, NO, COUNTERS, tix } from './world.js';
+import { bagsOn, bagAct, runningBags, followGate, tidy, makeBags, refitBags, tickBags, endBags, fetchBags, bagReport, easeOf, NO as LOWNO } from './baggage.js';
 import { makeDay, tick, refit, setCleaners, forecast, hallOn, DT } from './sim.js';
 
 const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -16,15 +17,17 @@ function open(S) { const G = { S, day: null, base: copy(S), acts: [], undo: [] }
 // ---------- prices ----------
 export const longer = (S, p = N.price) => p.floor * N.stepLong * (S.w + S.pend.wide), wider = (S) => N.price.wide * (S.L + S.pend.long);
 export function priceOf(S, k) { return k === 'long' ? longer(S) : k === 'wide' ? wider(S) : N.price[k]; }
-export function running(S, lanes = S.lanes, cleaners = S.cleaners, flew = null, hall = hallOn(S) ? tix(S) : null) { // what one day costs, by part. `flew`: the gates that had flights, once the day is over. `hall`: the ticket hall's counters
+export function running(S, lanes = S.lanes, cleaners = S.cleaners, flew = null, hall = hallOn(S) ? tix(S) : null, low = null) { // what one day costs, by part. `flew`: the gates that had flights, once the day is over. `hall`: the ticket hall's counters
   const p = { hall: N.hallDay * S.L * S.w, places: 0, staff: N.day.lane * lanes + N.day.cleaner * cleaners + (S.fast ? N.day.fast : 0) + (S.scanner ? N.day.scanner : 0), loan: CHALLENGES[S.ch].loan };
   for (const q of S.pieces) if (flew && q.k === 'gate' ? flew.has(q.x) : !q.shut) p.places += N.day[q.k];
-  if (hall) { p.places += UPGRADES.tickets.day + N.day.kiosk * hall.machines; p.staff += N.day.desk * hall.desks + N.day.drop * hall.drops; } p.total = p.hall + p.places + p.staff + p.loan; return p;
+  if (hall) { p.places += UPGRADES.tickets.day + N.day.kiosk * hall.machines; p.staff += N.day.desk * hall.desks + N.day.drop * hall.drops; } const under = runningBags(S, low); p.places += under.places; p.staff += under.staff;
+  p.total = p.hall + p.places + p.staff + p.loan; return p;
 }
 export const gatesOpen = (S) => S.pieces.filter((p) => p.k === 'gate' && !p.shut && !(p.from > S.day)).length;
 
 // ---------- upgrades: offered once the game has come far enough, bought once, open from the next morning ----------
 export const unlocked = (S, k) => Object.entries(UPGRADES[k].at).every(([what, n]) => S[what] >= n);
+export const inSight = (S, k) => !UPGRADES[k].after || owned(S, UPGRADES[k].after); // one that builds on another is not talked about before that one is there
 export const owned = (S, k) => !!(S.ups[k] || S.pend[k]);
 
 const priced = (old) => (old ? { ...N.price, ...N.priceBefore } : N.price); // `old`: bought before the prices changed, in a day that is being played again from a save
@@ -36,7 +39,7 @@ const DO = {
   },
   move(S, { key, x, y }, G) {
     const p = find(S, key); if (!p) return 'gone'; if (p.k === 'gate' && G.day && !(p.from > S.day)) return 'evening'; const by = x - p.x; p.x = x; if (p.k === 'seats') p.y = y; if (p.rope) p.rope = p.rope.map((t) => t + by);
-    if (check(S) && p.rope) p.rope = []; return check(S);
+    if (check(S) && p.rope) p.rope = []; const no = check(S); if (!no && p.k === 'gate') followGate(S, x - by, x); return no;
   },
   remove(S, { key, old }, G) { const p = find(S, key); if (!p) return 'gone'; if (p.k === 'gate' && G.day && !(p.from > S.day)) return 'evening'; if (p.k === 'gate' && S.pieces.filter((q) => q.k === 'gate').length < 2) return 'one'; S.money += Math.round(priced(old)[p.k] * N.back); S.pieces = S.pieces.filter((q) => q !== p); return check(S); },
   flip(S, { key }) { const p = find(S, key); if (!p || !p.rope) return 'gone'; p.flip = !p.flip; p.rope = []; return check(S); },
@@ -49,25 +52,28 @@ const DO = {
     const h = tix(S), c = COUNTERS[k]; if (!h || !c) return 'gone'; if (!Number.isInteger(n) || n < (k === 'desk' ? 1 : 0) || n > N[k].most) return 'limit'; const more = n - h[c.n], cost = N.price[k] || 0;
     if (more > 0 && !pay(S, cost * more)) return 'money'; if (more < 0) S.money += Math.round(cost * N.back) * -more; h[c.n] = n; if (check(S)) h.lines[k] = []; return check(S); // its old line may be in the way by now
   },
+  bag(S, a) { return bagAct(S, a); }, // the baggage level has its own list: `do` in baggage.js
   hallshut(S) { const h = tix(S); if (!h) return 'gone'; h.shut = !h.shut; if (!h.shut) delete h.shut; return null; },
   up(S, { k }) { if (S[k] || S.pend[k]) return 'have'; if (!pay(S, N.price[k])) return 'money'; S.pend[k] = true; return null; },
   long(S, { old }) { if (S.L + S.pend.long + N.stepLong > N.maxLong) return 'limit'; if (!pay(S, longer(S, priced(old)))) return 'money'; S.pend.long += N.stepLong; return null; },
   wide(S) { if (S.w + S.pend.wide + 1 > N.maxWide) return 'limit'; if (!pay(S, wider(S))) return 'money'; S.pend.wide++; return null; },
   ads(S) { if (S.ads) return 'have'; if (!pay(S, N.price.ads)) return 'money'; S.ads = true; return null; },
 };
-export const WHY = { ...NO, money: 'Not enough money', gone: 'That is not there any more', evening: 'Gates can only move in the evening', one: 'Keep at least one gate', limit: 'That is the limit', locked: 'That comes later', have: 'You already have that' };
+export const WHY = { ...LOWNO, ...NO, money: 'Not enough money', gone: 'That is not there any more', evening: 'Gates can only move in the evening', one: 'Keep at least one gate', limit: 'That is the limit', locked: 'That comes later', have: 'You already have that' };
 const find = (S, key) => S.pieces.find((p) => keyOf(p) === key);
 function pay(S, n) { if (S.money < n) return false; S.money -= n; return true; }
 
 export function act(G, a) { // returns null, or why not
   if (a.a === 'undo') { const u = G.undo.pop(); if (!u) return 'gone'; const { money } = G.S; Object.assign(G.S, copy(u.S)); G.S.money = money + u.cost; G.acts.push({ ...a, t: G.day?.tick || 0 }); after(G); return null; }
   if (a.a === 'open') { if (G.day || G.S.phase === 'report') return 'gone'; G.acts.push({ ...a, t: 0 }); startDay(G); return null; }
+  if (a.a === 'fetch') { const why = G.day?.low ? fetchBags(G.S, G.day.low, a.at) : 'gone'; if (!why) G.acts.push({ ...a, t: G.day.tick }); return why; }
   if (a.a === 'call') { if (!G.day) return 'gone'; G.day.call = { tile: a.tile, ...(a.bath ? { bath: a.bath } : {}) }; G.day.cleaners.forEach((c) => { if (!c.on) c.job = null; }); G.acts.push({ ...a, t: G.day.tick }); return null; }
   if (!DO[a.a] || G.S.phase === 'report') return 'gone';
   const before = copy(design(G.S)), m = G.S.money, why = DO[a.a]({ ...G.S, ...copy(before) }, a, G); if (why) return why; // tried on a copy first: the day going on must not notice what was refused
   DO[a.a](G.S, a, G);
   sortPieces(G.S.pieces); if (!G.day) instant(G.S);
-  G.undo.push({ S: before, cost: m - G.S.money, at: G.day?.tick || 0 }); if (G.undo.length > 60) G.undo.shift();
+  G.undo.push({ S: before, cost: m - G.S.money, at: G.day?.tick || 0, below: a.a === 'bag' }); // which floor it was on: Undo never changes something you can't see
+  if (G.undo.length > 60) G.undo.shift();
   G.S.spent += Math.max(0, m - G.S.money); G.acts.push({ ...copy(a), t: G.day?.tick || 0 }); after(G); return null;
 }
 const design = (S) => ({ pieces: S.pieces, main: S.main, fast: S.fast, fastRope: S.fastRope, scanner: S.scanner, lanes: S.lanes, cleaners: S.cleaners, L: S.L, w: S.w, pend: S.pend, ads: S.ads, ups: S.ups });
@@ -76,14 +82,14 @@ function instant(S) { // hall work and security upgrades happen while the doors 
     const half = S.w >> 1; S.w++; for (const p of S.pieces) if (KINDS[p.k].side === 'wall') p.rope = (p.rope || []).map((t) => T(X(t), Y(t) + 1)); else if (p.k === 'seats' && p.y >= half) p.y++; }
   if (pend.fast) S.fast = true; if (pend.scanner) S.scanner = true; for (const k in UPGRADES) if (pend[k]) S.ups[k] = copy(UPGRADES[k].start); S.pend = { long: 0, wide: 0, fast: false, scanner: false }; if (check(S)) settle(S);
 }
-function after(G) { if (G.day) { refit(G.S, G.day); setCleaners(G.S, G.day); } }
+function after(G) { if (G.day) { refit(G.S, G.day); if (G.day.low) refitBags(G.S, G.day.low); setCleaners(G.S, G.day); } }
 function startDay(G) {
   const { S } = G; S.adsToday = S.ads; S.ads = false; S.phase = 'day'; G.undo = [];
-  for (const p of S.pieces) if (p.from <= S.day) delete p.from; G.day = makeDay(S);
+  for (const p of S.pieces) if (p.from <= S.day) delete p.from; G.day = makeDay(S); if (bagsOn(S)) G.day.low = makeBags(S, G.day.flights);
 }
 // Move the day on by one step. Returns true when evening has come.
 export function step(G) {
-  if (!G.day || G.day.over) return false; tick(G.S, G.day);
+  if (!G.day || G.day.over) return false; tick(G.S, G.day); if (G.day.low) tickBags(G.S, G.day.low);
   while (G.undo.length && G.day.tick - G.undo[0].at > 250) G.undo.shift(); // an undo during the day lasts 25 seconds
   if (G.day.over) { evening(G); return true; } return false;
 }
@@ -92,19 +98,20 @@ export function step(G) {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function bars(S, d) {
   const l = d.log, all = Math.max(1, l.flown + l.missed), unm = Object.values(l.unmet).reduce((a, b) => a + b, 0), met = Object.values(l.met).reduce((a, b) => a + b, 0), wait = l.secWait / Math.max(1, l.secN);
-  const miss = l.missed / all, ease = 10 - clamp(miss * 26, 0, 6.5) - clamp((wait - 5) * 0.2, 0, 3) - clamp(l.jam / all * 1.3, 0, 2.6) - clamp(Object.values(l.spill).reduce((a, b) => a + b, 0) / all * 0.16, 0, 2.2) - clamp((l.walk / Math.max(1, l.walkN) - 5) * N.farCost, 0, N.farMost) - (l.tixN ? clamp((l.tixWait / l.tixN - 6) * N.tickets.slowCost, 0, 2) : 0);
+  const miss = l.missed / all, ease = 10 - clamp(miss * 26, 0, 6.5) - clamp((wait - 5) * 0.2, 0, 3) - clamp(l.jam / all * 1.3, 0, 2.6) - clamp(Object.values(l.spill).reduce((a, b) => a + b, 0) / all * 0.16, 0, 2.2) - clamp((l.walk / Math.max(1, l.walkN) - 5) * N.farCost, 0, N.farMost) - (l.tixN ? clamp((l.tixWait / l.tixN - 6) * N.tickets.slowCost, 0, 2) : 0) + (d.low ? easeOf(d.low.log) : 0);
   const needs = met / Math.max(1, met + unm), seat = l.seat / Math.max(1, l.seat + l.stand * 2), clean = 1 - clamp(l.dirt / Math.max(1, l.dirtN) * 1.5, 0, 1), view = clamp(l.sawN / all * 1.15, 0, 1);
   const c = N.comfort, comfort = 10 * (c.needs * needs + c.seat * seat + c.clean * clean + c.view * view);
   return { ease: clamp(ease, 0, 10), comfort: clamp(comfort, 0, 10), needs, seat, clean, view, wait, miss };
 }
 export const scoreOf = (e, c, p) => Math.round(1000 * (0.55 * (e + c + p) / 30 + 0.45 * Math.min(e, c, p) / 10));
 function evening(G) {
-  const { S, day: d } = G, l = d.log, b = bars(S, d), cost = running(S, l.lanes, l.cleaners, new Set(d.flights.map((f) => f.g)), d.hall ? l.tix : null), fees = l.bags * N.tickets.fee, income = l.fares + l.food + l.shop + fees, profit = Math.round(income - cost.total);
+  const { S, day: d } = G; if (d.low) endBags(S, d.low); const low = d.low && bagReport(S, d.low), l = d.log, b = bars(S, d), cost = running(S, l.lanes, l.cleaners, new Set(d.flights.map((f) => f.g)), d.hall ? l.tix : null, d.low ? d.low.log : null), fees = l.bags * N.tickets.fee, income = l.fares + l.food + l.shop + fees + (low ? low.money - low.lost : 0), profit = Math.round(income - cost.total);
   const worth = clamp((profit + (cost.loan || 0)) / N.profitTen * 10, 0, 10), deserved = 100 * clamp(0.5 * b.ease / 10 + 0.5 * b.comfort / 10, 0, 1), was = S.appeal;
   S.appeal = clamp(S.appeal + (deserved - S.appeal) * N.drift, 0, 100); S.money += profit; S.flown += l.flown; S.bags += l.bags;
   const r = { day: S.day, flown: l.flown, missed: l.missed, why: l.why, cause: Object.keys(l.why).sort((x, y) => l.why[y] - l.why[x])[0] || null, ease: b.ease, comfort: b.comfort, profitBar: worth, score: scoreOf(b.ease, b.comfort, worth),
     money: { fares: l.fares, food: l.food, shop: l.shop, hall: -Math.round(cost.hall), places: -cost.places, staff: -cost.staff, loan: -cost.loan }, profit, was: was / 20, stars: S.appeal / 20, wait: b.wait, worst: +l.secWorst.toFixed(1), needs: b.needs, seat: b.seat, clean: b.clean, view: b.view, gates: gatesOpen(S), L: S.L, w: S.w, most: l.most, jam: l.jam, ads: S.adsToday, ...reasons(S, d, b) };
   if (d.hall) { tix(S).days++; r.money.bags = fees; r.hall = { bags: l.bags, served: l.tixN, wait: l.tixWait / Math.max(1, l.tixN), worst: +l.tixWorst.toFixed(1) }; }
+  if (low) { S.ups.baggage.days++; r.money.ontime = low.money; r.money.lostbags = -low.lost; r.low = { bags: low.bags, loaded: low.loaded, missed: low.missed, late: low.late }; }
   S.history.push(r); S.phase = 'report'; S.adsToday = false;
   S.litter = []; d.litter.forEach((v, t) => { if (v > 0.05) S.litter.push([t, +(v * N.night).toFixed(3)]); });
   for (const p of S.pieces) if (p.k === 'bath') { const q = d.rt[keyOf(p)]; p.dirt = +Math.min(0.6, q?.dirt || 0).toFixed(3); }
@@ -144,6 +151,7 @@ export function outlook(S) { const s = S.phase === 'plan' ? S : { ...S, day: S.d
 function reasons(S, d, b) {
   const l = d.log, bad = [], good = [], all = Math.max(1, l.flown + l.missed), at = (key) => { const q = d.w.byKey[key]; return q ? [q.x + (q.p ? KINDS[q.k].size / 2 : 0), Y(q.front)] : [4, 3]; };
   const add = (list, v, text, fix, [x, y], ref) => list.push({ v, text, fix, x, y, ref }), top = (o, pick) => Object.keys(o).filter(pick).sort((p, q) => o[q] - o[p] || (p < q ? -1 : 1))[0], w = l.why;
+  if (d.low) { const q = bagReport(S, d.low); bad.push(...q.bad); good.push(...q.good); }
   let jt = 0; for (let t = 0; t < d.jamAt.length; t++) if (d.jamAt[t] > d.jamAt[jt]) jt = t;
   const sec = (w.security || 0) * 3 + Math.max(0, b.wait - 8) * 2.4; if (sec > 6) add(bad, sec, `Security took ${Math.round(b.wait)} seconds on average`, secFix(S, l.spill.main > 60), [4, 3], 'main');
   if (d.hall) { // the slowest line in the ticket hall is the one that spilled most, or served most
@@ -201,6 +209,7 @@ function mend(S) { // a damaged save: staff that can't be, and lines that are mi
 // Every upgrade in `UPGRADES` has its own check here: it gets what was saved, and gives back something that works. A new upgrade adds a line. One without a check, or that this version does not know, is left out.
 const MEND = {
   tickets: (h) => ({ days: whole(h.days, 0, 1e6), desks: whole(h.desks, 1, N.desk.most), machines: whole(h.machines, 0, N.kiosk.most), drops: whole(h.drops, 0, N.drop.most), lines: Object.fromEntries(Object.keys(COUNTERS).map((k) => [k, Array.isArray(h.lines?.[k]) ? h.lines[k] : []])), ...(h.shut ? { shut: true } : {}) }),
+  baggage: (h) => tidy(h),
 };
 export const mended = Object.keys(MEND);
 const upsOf = (ups) => Object.fromEntries(mended.filter((k) => ups?.[k] && typeof ups[k] === 'object').map((k) => [k, MEND[k](ups[k])]));

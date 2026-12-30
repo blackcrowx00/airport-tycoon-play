@@ -21,7 +21,7 @@ const ORDER = Object.keys(KINDS);
 // The three lines of the ticket hall: where each starts, and where people stand while they are helped.
 export const COUNTERS = { desk: { front: T(-7, 2), y: 1.45, x: [-7, -6, -8, -5, -9], n: 'desks' }, kiosk: { front: T(-7, 5), y: 6.55, x: [-7, -6, -8, -5, -9, -4], n: 'machines' }, drop: { front: T(-2, 2), y: 1.45, x: [-2, -1, -3], n: 'drops' } };
 const KEEP = [T(-TW, DY), T(-TW, DY + 1), T(-1, DY), T(-1, DY + 1)]; // both doors of the ticket hall are two tiles wide
-export const CHUTE = -3.5, ENTRY = T(-TW, DY), tix = (S) => S.ups?.tickets || null; // where the belts end: the way down to a baggage level, one day
+export const CHUTE = -3.5, ENTRY = T(-TW, DY), tix = (S) => S.ups?.tickets || null; // where the belts end: the way down to the baggage level (baggage.js)
 export const DOOR = T(0, DY), LANES = [2, 1, 3, 0, 4], FASTROW = 6;
 export const keyOf = (p) => p.k + p.x + (p.k === 'seats' ? '_' + p.y : '');
 export const sortPieces = (list) => list.sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k) || a.x - b.x || (a.y || 0) - (b.y || 0));
@@ -129,12 +129,14 @@ export function canGrow(S, key) { // is there room for one more tile at the end 
 }
 // Widening or moving can leave a rope lying across something. Shorten it until everything works.
 export function settle(S) {
+  const gone = [];
   for (let i = 0; i < 80 && check(S); i++) {
     const all = [...S.pieces.filter((p) => p.rope?.length).map((p) => p.rope), S.main, S.fastRope, ...Object.values(tix(S)?.lines || {})].filter((r) => r.length).sort((a, b) => b.length - a.length);
     if (!all.length) break; let cut = null;
     for (const r of all) { const t = r.pop(); if (!check(S)) { cut = r; break; } r.push(t); }
-    if (!cut) all[0].pop();
+    if (!cut) gone.push([all[0], all[0].pop()]);
   }
+  if (!check(S)) { const stay = new Set(); for (const [r, t] of gone.reverse()) if (!stay.has(r)) { r.push(t); if (check(S)) { r.pop(); stay.add(r); } } } // the guess was the longest line, so another may have been cut for nothing: that one gets its end back
   return !check(S);
 }
 export function spots(S, k) { // every place this piece could go

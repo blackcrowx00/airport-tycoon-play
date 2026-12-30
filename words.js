@@ -20,13 +20,18 @@ const SAY = {
 };
 // Told once, when a new upgrade can be bought: a card or two, each with a title, a few lines (an icon and its words), and a last word.
 export const CARDS = {
-  tickets: { news: 'You can build a ticket hall now.', pages: [
+  baggage: { first: (n) => `Take ${n} bags in the ticket hall`, unit: 'Bags', so: 'bags taken', start: 'It stays closed until you open it, and then it', news: 'You can build a baggage level now.', pages: [
+    { title: 'A baggage level', lead: 'Under the terminal, bags go from the ticket hall to their planes. You draw the belts.', rows: [['baggage', 'Bags come down, and a machine checks each one'], ['gate', 'Draw a belt from the machine to each gate'], ['shop', 'Every bag on time earns money and makes people happy']], last: 'Bags that miss the plane cost money and stars.' },
+    { title: 'Two floors, one clock', lead: 'The day goes on upstairs while you are below. Pause works on both floors.', rows: [['long', 'Belts bring the bags to their gates. Handlers load the planes'], ['baggage', 'Carts take odd bags, and bags for gates with no belt'], ['bath', 'A sign tells you when the other floor needs you']], last: 'It stays closed until you open it. Until then an outside crew carries the bags.' },
+  ] },
+  tickets: { first: (n) => `Fly ${n} people`, unit: 'Flown', so: 'people flown', start: 'It starts with 2 desks and', news: 'You can build a ticket hall now.', pages: [
     { title: 'A ticket hall', lead: 'So far, everyone came with a ticket and one small bag. A ticket hall lets in people who need more.', rows: [['desk', 'Desks help everyone, but slowly.'], ['kiosk', 'Machines are quick. They only give tickets.'], ['drop', 'The bag drop is quick. It only takes bags.']] },
     { title: 'Run it well', lead: 'It means more people, and money for every bag. A few come at first, more each day.', rows: [['main', 'Each kind has its own line. You draw it.'], ['gate', 'Slow lines here make people miss planes.']], last: 'You can win without it. It needs money to buy and people to staff it.' },
   ] },
 };
 export const PIECE_TIP = {
   gate: 'More flights, so more people and money. Also more people at security. Has 8 seats and room for a line.', window: 'People love a view. Makes your stars rise.', bath: 'One fills up and gets dirty fast.', cafe: 'Feeds people and earns money. Draw it a line.', shop: 'Earns the most, from people with time to spare.', seats: 'For people who find no seat in their gate.',
+  baggage: 'Your own belts take the bags to the planes. Every bag on time earns money. Bags left behind cost money and stars.',
   tickets: 'People who need a ticket or check a bag can fly from here too. More people, and a fee for every bag. Their lines are yours to run.',
   long: 'Room for one more gate. A longer walk.', wide: 'People get past each other, and there is room for lines and seats. Best in a long or busy hall.',
 };

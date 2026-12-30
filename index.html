@@ -24,7 +24,7 @@ button { font: inherit; color: inherit; min-width: 44px; min-height: 46px; paddi
 button:active { transform: translateY(2px); box-shadow: none; }
 button:disabled { color: #5c667d; background: #e3e8ee; box-shadow: none; cursor: default; }
 button:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
-.main { background: var(--bad); color: #fff; } .go { background: var(--good); color: #fff; }
+.main { background: var(--bad); color: #fff; } .floor { background: #7a4a12; color: #fff; } .warn { background: #ffd23f; } .go { background: var(--good); color: #fff; }
 p { margin: 0; }
 #ui { position: absolute; left: var(--l); right: var(--r); bottom: var(--b); display: flex; flex-direction: column; gap: 6px; pointer-events: none; align-items: stretch; } #ui > * { pointer-events: auto; }
 body.busy #ui { pointer-events: none; } body.busy #ui > * { pointer-events: none; }

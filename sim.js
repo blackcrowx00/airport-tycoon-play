@@ -1,6 +1,7 @@
 // One day in the terminal, in fixed steps. Same terminal, seed and actions: same day. No DOM, no clock, no Math.random.
 import { N, UPGRADES } from './numbers.js';
 import { makeRng } from './rng.js';
+import { dropBag } from './baggage.js';
 import { makeWorld, field, standing, nooks, walled, T, X, Y, HX, SIZE, STRIDE, ROWS, DEEP, KINDS, DOOR, LANES, FASTROW, COUNTERS, CHUTE, TW, XM, DY, tix, keyOf } from './world.js';
 
 export const DT = N.tick;
@@ -217,7 +218,7 @@ function served(S, d, l, p) {
   d.log.served[l.key] = (d.log.served[l.key] || 0) + 1; p.line = null; p.st = WALK; p.goal = null; p.inR = false;
   if (l.k === 'gate') { const f = d.flights[p.f]; p.st = ABOARD; f.in++; d.log.flown++; d.log.fares += N.fare; tally(d, p); event(d, { k: 'board', x: l.x + 2.5, y: -DEEP - 0.5, p: p.id }); return; }
   if (COUNTERS[l.k]) { // a desk does both, a machine gives the ticket, the drop takes the bag. Bags ride the belt to the hatch
-    p.tx = p.x; p.ty = p.y; if (l.k !== 'drop') p.ticket = false; if (l.k !== 'kiosk' && p.bag) { p.bag = false; p.pace *= N.tickets.light; d.log.bags++; d.belt.push({ x: p.x, t: d.t, look: p.look }); if (d.belt.length > 40) d.belt.shift(); say(p, 'bag'); } else say(p, 'ticket'); if (p.fromWait > 16) say(p, 'tix-slow'); if (p.fromWait > 16) p.happy -= 0.5; return;
+    p.tx = p.x; p.ty = p.y; if (l.k !== 'drop') p.ticket = false; if (l.k !== 'kiosk' && p.bag) { p.bag = false; p.pace *= N.tickets.light; d.log.bags++; if (d.low) dropBag(d.low, { f: p.f, look: p.look, big: p.odd, after: Math.abs(p.x - CHUTE) / N.belt + 1.5 }); d.belt.push({ x: p.x, t: d.t, look: p.look }); if (d.belt.length > 40) d.belt.shift(); say(p, 'bag'); } else say(p, 'ticket'); if (p.fromWait > 16) say(p, 'tix-slow'); if (p.fromWait > 16) p.happy -= 0.5; return;
   }
   if (l.k === 'main' || l.k === 'fast') { p.air = true; p.x = 6.6; p.y = Math.floor(p.y) + 0.5; p.tx = p.x; p.ty = p.y; const v = walkTime(d, p, d.w.byKey['gate' + p.g]?.rope.at(-1) ?? l.front); p.lWalk = v; d.log.walk += v; d.log.walkN++; say(p, p.fromWait > 14 ? 'sec-slow' : 'sec-ok'); if (p.fromWait > 14) p.happy -= 0.5; return; }
   p.x = X(l.exit) + 0.5; p.y = Y(l.exit) + 0.9; p.tx = p.x; p.ty = Y(l.exit) + 0.5;

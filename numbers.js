@@ -62,3 +62,23 @@ export const UPGRADES = {
   tickets: { name: 'Ticket hall', at: { flown: 500 }, price: 1000, day: 40, start: { days: 0, desks: 2, machines: 0, drops: 0, lines: { desk: [], kiosk: [], drop: [] } } },
 };
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+// The baggage level below the terminal. The rules are in baggage.js. Tiles are the hall's tiles, seen from below; seconds are game seconds.
+export const BAGGAGE = {
+  upgrade: { name: 'Baggage level', at: { bags: 150 }, after: 'tickets', /* shown once that one is there */ price: 600, day: 30, /* it opens when the player says so: until then an outside crew carries the bags, for nothing */ start: { days: 0, machines: 1, handlers: 1, carts: 1, fast: false, edges: [], racks: [], shut: true } },
+  rows: 6, mouths: [1, 3, 5], // rows of floor for belts, and the row where each screening machine lets go of its bags
+  belt: { pace: 1.2, fast: 2, turn: 1.3, sort: 0.4, join: 0.3 }, // tiles a second, plain and with fast motors. A turn takes this much longer; a sorter and a join hold each bag this many seconds more
+  machine: { time: 1.5, look: 12, long: 3, most: 3 }, // seconds a bag. One bag in `look` is opened by hand, which takes `long` times as long
+  cart: { pace: 3, holds: 5, lift: 0.8, patience: 7, most: 8 }, // tiles a second, bags, seconds to load or unload one, and how long it waits for more bags before it goes
+  handler: { pace: 3, load: 1.4, holds: 3, grab: 0.5, near: 2, most: 12 }, // tiles a second, seconds to load a bag, bags carried by hand, seconds to pick one up, and how much they mind a walk when choosing where to load next
+  dock: { holds: 9, shelf: 9 }, // how many bags fit beside each plane, and how many more a shelf holds
+  close: 1, planeIn: 28, // the hold shuts this long before the plane leaves. A plane is there to load from this long before it leaves
+  tooLate: 16, // a bag that comes down with less time than this, plus the drive, never had a chance. It is not held against the player
+  jam: 5, waits: 9, // a bag that has stood still on a belt this long is stuck. This many bags waiting for screening is a pile
+  price: { tile: 6, sorter: 30, machine: 300, fast: 450, shelf: 70 }, back: 0.5,
+  day: { machine: 20, handler: 35, cart: 45, tile: 0.3, fast: 30 },
+  earn: 4, lost: 8, lostMost: 400, // for a bag on its plane, what one left behind costs, and the most that can cost in a day
+  ease: { best: 0.6, slope: 9, worst: -2.5 }, // what the bags do to Ease: this much when none is missed, down by the share missed times the slope
+  // The bags a day will probably bring, when nobody hands in real ones: for the test page, the bots and the forecast. The shares are the ticket hall's.
+  pretend: { shift: 36, fill: 0.1, bags: 0.45, big: 0.2, lead: [12, 34], walk: 5, counter: [3, 15] },
+};
+UPGRADES.baggage = BAGGAGE.upgrade;
