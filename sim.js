@@ -3,6 +3,7 @@ import { N, UPGRADES } from './numbers.js';
 import { makeRng } from './rng.js';
 import { moreComing, joinDay, stepJoined } from './parking.js';
 import { dropBag } from './baggage.js';
+import { adFill, freeDrinks, mealPays, prettyIn, notice, niceOf } from './extras.js';
 import { makeWorld, field, standing, nooks, walled, T, X, Y, HX, SIZE, STRIDE, ROWS, DEEP, KINDS, ends, lounges, DOOR, LANES, FASTROW, COUNTERS, CHUTE, TW, XM, DY, tix, keyOf } from './world.js';
 
 export const DT = N.tick;
@@ -15,7 +16,7 @@ const hallTime = (help, k) => N[k].time * (help ? N.helper.quick : 1);
 export const hallOn = (S) => !!tix(S) && !tix(S).shut; // people with bags come only while the ticket hall is open
 export const wordOf = (S) => Math.min(1, N.tickets.word[0] + N.tickets.word[1] * tix(S).days); // how many know about it by now, 0 to 1
 const late = (S) => (tix(S) ? N.tickets.shift : 0); // how much later planes leave when there is a hall to walk through
-export const fillOf = (S, wave) => clamp((N.fillLow + (N.fillHigh - N.fillLow) * S.appeal / 100) * N.waves[wave].fill + (S.adsToday ? N.adsFill : 0) + (hallOn(S) ? N.tickets.fill * wordOf(S) : 0) + moreComing(S), 0, 1);
+export const fillOf = (S, wave, g) => clamp((N.fillLow + (N.fillHigh - N.fillLow) * S.appeal / 100) * N.waves[wave].fill + (S.adsToday ? N.adsFill : 0) + adFill(S, g) + (hallOn(S) ? N.tickets.fill * wordOf(S) : 0) + moreComing(S), 0, 1);
 
 export const gapOf = (wave, gates) => N.waves[wave].gap * Math.min(1, N.spread / Math.max(1, gates - 1)); // seconds between one gate's plane and the next
 export const sooner = (gx) => Math.max(0, gx + 2 - HX - N.farFrom) / N.farPace;
@@ -28,7 +29,7 @@ export function makeDay(S, only = false) { // `only`: just who flies and when th
   for (const [t, v] of S.litter || []) d.litter[t] = v;
   const gates = S.pieces.filter((p) => p.k === 'gate' && !p.shut).map((p) => p.x);
   N.waves.forEach((wv, w) => gates.forEach((g, i) => {
-    const f = fillOf(S, w), n = clamp(Math.round(N.seats * f + (makeRng(S.seed + S.day * 977 + w * 71 + g * 13)() - 0.5) * 2), 0, N.seats);
+    const f = fillOf(S, w, g), n = clamp(Math.round(N.seats * f + (makeRng(S.seed + S.day * 977 + w * 71 + g * 13)() - 0.5) * 2), 0, N.seats);
     d.flights.push({ i: 0, g, w, dep: wv.at + late(S) + i * gapOf(w, gates.length), n, in: 0, left: false, shut: false });
   }));
   d.flights.sort((a, b) => a.dep - b.dep || a.g - b.g); d.flights.forEach((f, i) => { f.i = i; });
@@ -59,7 +60,7 @@ export function setCleaners(S, d) {
 }
 // The terminal changed under everyone's feet: new route maps, and whoever lost their place thinks again.
 export function refit(S, d) {
-  d.w = makeWorld(S); const live = d.people.slice(0, d.next).filter((p) => p.st < ABOARD), rt = {};
+  d.w = makeWorld(S); d.pretty = prettyIn(S); d.thirst = freeDrinks(S)?.food || 0; d.meal = { cafe: mealPays(S, 'cafe'), cart: mealPays(S, 'cart') }; const live = d.people.slice(0, d.next).filter((p) => p.st < ABOARD), rt = {};
   for (const l of d.w.lines) {
     const n = l.k === 'main' ? S.lanes : l.k === 'fast' ? 1 : l.k === 'gate' ? 1 : COUNTERS[l.k] ? tix(S)[COUNTERS[l.k].n] : N[l.k].at;
     const old = d.rt[l.key] || { q: [], busy: [], dirt: 0, spill: 0, shut: false };
@@ -124,17 +125,17 @@ export function decide(S, d, p) {
   if (d.t >= f.dep - N.boardOpen + (p.look % 30) / 10) return toLine(d, p, gate.key);
   const spare = timeLeft(d, p) - walkTime(d, p, gate.rope.at(-1)) - N.margin;
   if (d.w.lounges.length && !p.lounge) { const l = loungeFor(S, d, p, gate, f); if (l) return toLine(d, p, l.key); }
-  const wants = p.lounge === 3 ? [] /* straight to the plane */ : [['food', 'cafe'], ['wc', 'bath'], ['shop', 'shop']].filter(([n]) => p[n] > (n === 'wc' ? N.want * 1.05 : N.want)).sort((a, b) => p[b[0]] - p[a[0]]);
+  const wants = p.lounge === 3 ? [] /* straight to the plane */ : [['food', 'cafe'], ['wc', 'bath'], ['shop', 'shop']].filter(([n]) => p[n] > (n === 'wc' ? N.want * 1.05 : n === 'food' && !p.had.food ? N.want - d.thirst : N.want)).sort((a, b) => p[b[0]] - p[a[0]]);
   for (const [need, k] of wants) {
     let best = null, cost = 1e9, any = false;
-    for (const l of d.w.lines) if (l.k === k && !p.skip[l.key] && can(d, p, l.rope.at(-1))) {
+    for (const l of d.w.lines) if ((l.k === k || (l.k === 'cart' && k === 'cafe')) && !p.skip[l.key] && can(d, p, l.rope.at(-1))) {
       any = true; if (d.rt[l.key].shut) { say(p, 'shut'); continue; }
       if (k !== 'bath' && !p.stubborn && d.rt[l.key].q.length >= l.cap + N.mob) { p.skip[l.key] = 1; say(p, 'quit'); d.log.quit[l.key] = (d.log.quit[l.key] || 0) + 1; continue; } // nobody likes to join a crowd
-      const c = guess(d, p, l), onward = walkTimeFrom(d, l.exit, gate.rope.at(-1), p.pace), all = c + onward - walkTime(d, p, gate.rope.at(-1));
+      const c = guess(d, p, l), onward = walkTimeFrom(d, outOf(d, l), gate.rope.at(-1), p.pace), all = c + onward - walkTime(d, p, gate.rope.at(-1));
       if (all < spare && all < cost) { cost = all; best = l; }
     }
     if (best) return toLine(d, p, best.key);
-    if (p.sayT <= 0) say(p, any ? 'rush-' + need : 'no-' + need);
+    if (p.sayT <= 0 && p[need] > (need === 'food' ? N.want : 0)) say(p, any ? 'rush-' + need : 'no-' + need);
   }
   if (!p.looked && spare > 7 && p.lounge !== 3) for (const w of S.pieces) if (w.k === 'window') { // stop at a view that's roughly on the way
     const t = T(w.x + p.look % 5, 0), f0 = d.w.solid[t] ? -1 : field(d.w, t)[tileOf(p)]; if (f0 > 0 && f0 / 10 / p.pace < Math.min(6, spare / 2) && p.look % 3) { p.goal = { look: w.x, tile: t }; p.st = WALK; p.looked = true; return; }
@@ -147,6 +148,7 @@ export function decide(S, d, p) {
   const nook = d.rooms[gate.key], n = nook.who.length; p.st = WALK; for (let i = 0; i < n; i++) { const k = (p.look + i) % n; if (!nook.who[k] && can(d, p, nook.tiles[k])) { nook.who[k] = p; p.nook = k; p.goal = { stand: true, tile: nook.tiles[k] }; return; } }
   const list = outside(d.w, gate); p.goal = { stand: true, out: true, tile: list[Math.min(list.length - 1, p.look % 12)] ?? gate.rope.at(-1) }; // no room left in the gate: wait in the hall
 }
+const outOf = (d, l) => l.exit ?? (l.out ??= standing(d.w, l.rope.at(-1))[0]); // where people are when they are done. Out of a cart's line there is no door: they step to the nearest open floor
 const outside = (w, gate) => { const id = 'out' + gate.key; let o = w.standCache.get(id); if (!o) { o = standing(w, gate.rope.at(-1)).filter((t) => Y(t) >= 0 && X(t) >= HX); w.standCache.set(id, o); } return o; };
 const walkTimeFrom = (d, from, to, pace) => { const v = field(d.w, to)[from]; return v < 0 ? 99 : v / 10 / pace; };
 
@@ -162,7 +164,7 @@ function walk(S, d, p) {
   if (p.last) { if (step(p, p.last[0], p.last[1], by)) { p.last = null; arrive(d, p); } return; }
   if (!step(p, p.tx, p.ty, by)) return;
   let t = tileOf(p); if (w.solid[t]) { const o = near(d, t); p.tx = X(o) + p.ox; p.ty = Y(o) + p.oy; if (o === t) p.goal = null; return; }
-  onTile(S, d, p, t);
+  onTile(S, d, p, t, slow < 1);
   const f = field(w, p.goal.tile), here = f[t]; if (here < 0) { p.goal = null; return; }
   if (p.goal.line) {
     const l = w.byKey[p.goal.line], over = Math.max(0, d.rt[l.key].q.length - l.cap);
@@ -177,9 +179,10 @@ function walk(S, d, p) {
   if (to < 0) { p.goal = null; return; } p.tx = X(to) + p.ox; p.ty = Y(to) + p.oy;
 }
 export function seatAt(s, i) { const t = s.gate ? s.at[i >> 1] : 0; return s.gate ? [X(t) + 0.28 + (i & 1) * 0.46, Y(t) + 0.5] : [s.p.x + 0.28 + (i % 4) * 0.48, s.p.y + 0.5]; }
-function onTile(S, d, p, t) {
+function onTile(S, d, p, t, stuck) { // `stuck`: in a crowd, with no eye for plants
   if (X(t) < HX) return;
   if (p.r() < N.litterWalk + p.trash) { d.litter[t] = Math.min(1, d.litter[t] + N.litterDrop); p.trash = 0; }
+  if (d.pretty.length && !stuck) { const k = notice(d.pretty, p, X(t)); if (k && p.sayT <= 0) say(p, k); }
   if (!p.saw) for (const w of S.pieces) if (w.k === 'window' && X(t) >= w.x - 2 && X(t) < w.x + 7) { p.saw = true; p.happy += 0.6; }
 }
 function arrive(d, p) {
@@ -215,14 +218,15 @@ function runLine(S, d, l) {
     if (p) { p.timer -= DT; p.moving = false; if (l.k === 'lounge') { d.log.seat += DT; d.log.lounge.sat += DT; } const [x, y] = serveAt(l, i, p); step(p, x, y, 2.2 * DT); if (p.timer <= 0) { r.busy[i] = null; served(S, d, l, p); } } else if (i < r.n && q.length && !r.shut) {
       const f = q[0]; if (!f.inR || f.pos > 0.35) continue; q.shift(); r.busy[i] = f; f.st = SERVED; f.slot = i; f.fromWait = f.wait;
       f.timer = l.k === 'gate' ? N.gateTime : l.k === 'main' ? N.security * (S.scanner ? N.scanner : 1) : l.k === 'fast' ? N.fastTime * (S.scanner ? N.scanner : 1) : COUNTERS[l.k] ? hallTime(d.help, l.k) : N[l.k].time;
-      if (l.k === 'lounge') { const g = d.w.byKey['gate' + f.g], q = d.log.lounge; f.timer = Math.max(3, leaveAt(d, f) - d.t - (g ? walkTimeFrom(d, l.exit, g.rope.at(-1), f.pace) * N.lounge.slack : 0)); q.guests++; q.fees += f.fee; q.serve += N.lounge.serve; if (f.fee) event(d, { k: 'cash', x: X(l.front) + 0.5, y: Y(l.front), n: f.fee }); } else f.timer *= muddle; if (desk) { d.log.tixWait += f.wait; d.log.tixN++; d.log.tixWorst = Math.max(d.log.tixWorst, f.wait); } if (room) { d.log.secWait += f.wait; d.log.secN++; d.log.secWorst = Math.max(d.log.secWorst, f.wait); }
+      if (l.k === 'lounge') { const g = d.w.byKey['gate' + f.g], q = d.log.lounge; f.timer = Math.max(3, leaveAt(d, f) - d.t - (g ? walkTimeFrom(d, l.exit, g.rope.at(-1), f.pace) * N.lounge.slack : 0)); q.guests++; q.fees += f.fee; q.serve += N.lounge.serve; count(q, l.key, f.fee); if (f.fee) event(d, { k: 'cash', x: X(l.front) + 0.5, y: Y(l.front), n: f.fee }); } else f.timer *= muddle; if (desk) { d.log.tixWait += f.wait; d.log.tixN++; d.log.tixWorst = Math.max(d.log.tixWorst, f.wait); } if (room) { d.log.secWait += f.wait; d.log.secN++; d.log.secWorst = Math.max(d.log.secWorst, f.wait); }
     }
   }
-  if (l.k === 'cafe' || l.k === 'shop' || l.k === 'bath' || l.k === 'lounge') for (let k = q.length - 1; k >= 0; k--) { // some give up, some run out of time
+  if (l.k === 'cafe' || l.k === 'cart' || l.k === 'shop' || l.k === 'bath' || l.k === 'lounge') for (let k = q.length - 1; k >= 0; k--) { // some give up, some run out of time
     const p = q[k], late = timeLeft(d, p) - walkTimeFrom(d, l.k === 'lounge' ? l.exit : l.rope.at(-1), d.w.byKey['gate' + p.g]?.rope.at(-1) ?? l.front, p.pace) < 3;
     if ((late && !p.stubborn) || (k >= cap && l.k !== 'bath' && p.r() < N.giveUp * DT) || r.shut) { q.splice(k, 1); p.st = WALK; p.line = null; p.goal = null; p.inR = false; p.skip[l.key] = 1; p.tx = p.x; p.ty = p.y; if (!r.shut) { say(p, late ? 'late' : 'quit'); if (!late) d.log.quit[l.key] = (d.log.quit[l.key] || 0) + 1; } }
   }
 }
+const count = (q, key, fee) => { (q.by ||= {})[key] = (q.by[key] || 0) + 1; (q.paid ||= {})[key] = (q.paid[key] || 0) + fee; }; // each lounge by itself, for its card (earns.js)
 export function onRope(rope, pos, side) {
   const i = Math.floor(pos), f = pos - i, a = rope[Math.min(i, rope.length - 1)], b = rope[Math.min(i + 1, rope.length - 1)], ax = X(a) + 0.5, ay = Y(a) + 0.5, bx = X(b) + 0.5, by = Y(b) + 0.5;
   let dx = bx - ax, dy = by - ay; if (!dx && !dy && i) { dx = ax - X(rope[i - 1]) - 0.5; dy = ay - Y(rope[i - 1]) - 0.5; } return [ax + (bx - ax) * f - dy * side, ay + (by - ay) * f + dx * side];
@@ -230,6 +234,7 @@ export function onRope(rope, pos, side) {
 export function serveAt(l, i, p) { // where someone stands while being served
   const c = COUNTERS[l.k]; if (c) return [c.x[i] + 0.5, c.y];
   if (l.k === 'main') return [5.3 + 1.2 * (1 - Math.max(0, p.timer) / N.security), LANES[i] + 0.5]; if (l.k === 'fast') return [5.3 + 1.2 * (1 - Math.max(0, p.timer) / N.fastTime), FASTROW + 0.5];
+  if (l.k === 'cart') return [X(l.front) + 0.5 + 0.4 * l.dir, Y(l.front) + 0.5];
   if (l.k === 'gate') return [l.x + 2.5, -DEEP - 0.4]; if (l.k === 'lounge') { const [a, b] = loungeSeat(i); return [l.x + a, Y(l.front) + 1 + b]; } const y = Y(l.front) + 1.3; return [l.x + 0.9 + i * (KINDS[l.k].size - 1.6) / Math.max(1, N[l.k].at - 1), y];
 }
 function served(S, d, l, p) {
@@ -239,15 +244,15 @@ function served(S, d, l, p) {
     p.tx = p.x; p.ty = p.y; if (l.k !== 'drop') p.ticket = false; if (l.k !== 'kiosk' && p.bag) { p.bag = false; p.pace *= N.tickets.light; d.log.bags++; if (d.low) dropBag(d.low, { f: p.f, look: p.look, big: p.odd, after: Math.abs(p.x - CHUTE) / N.belt + 1.5 }); d.belt.push({ x: p.x, t: d.t, look: p.look }); if (d.belt.length > 40) d.belt.shift(); say(p, 'bag'); } else say(p, 'ticket'); if (p.fromWait > 16) say(p, 'tix-slow'); if (p.fromWait > 16) p.happy -= 0.5; return;
   }
   if (l.k === 'main' || l.k === 'fast') { p.air = true; p.x = 6.6; p.y = Math.floor(p.y) + 0.5; p.tx = p.x; p.ty = p.y; const v = walkTime(d, p, d.w.byKey['gate' + p.g]?.rope.at(-1) ?? l.front); p.lWalk = v; d.log.walk += v; d.log.walkN++; say(p, p.fromWait > 14 ? 'sec-slow' : 'sec-ok'); if (p.fromWait > 14) p.happy -= 0.5; return; }
-  p.x = X(l.exit) + 0.5; p.y = Y(l.exit) + 0.9; p.tx = p.x; p.ty = Y(l.exit) + 0.5;
+  if (l.k === 'cart') { p.tx = p.x; p.ty = p.y; } else { p.x = X(l.exit) + 0.5; p.y = Y(l.exit) + 0.9; p.tx = p.x; p.ty = Y(l.exit) + 0.5; }
   if (l.k === 'bath') { p.wc = 0; p.had.wc = 1; const r = d.rt[l.key]; r.dirt = Math.min(1.2, r.dirt + N.bathUse); p.happy += r.dirt > 0.6 ? -0.6 : 0.3; say(p, r.dirt > 0.6 ? 'wc-bad' : 'wc-ok'); if (r.dirt >= N.bathShut && !r.shut) { r.shut = true; event(d, { k: 'shut', x: l.x + 2, y: Y(l.exit) }); } return; }
   if (l.k === 'lounge') { p.lounge = 3; p.food = p.wc = p.rest = 0; p.had.food = p.had.wc = 1; p.happy += 1.5; say(p, 'lounge-out'); return; } // fed, rested, and there is a bathroom inside
-  const c = N[l.k]; if (l.k === 'cafe') { p.food = 0; p.had.food = 1; p.wc = Math.min(1, p.wc + 0.15); p.trash = N.litterFood; d.log.food += c.earns; say(p, 'ate'); } else { p.shop = 0; p.had.shop = 1; d.log.shop += c.earns; say(p, 'bought'); }
+  const c = N[l.k]; if (l.k === 'cafe' || l.k === 'cart') { const pays = mealPays(S, l.k); if (freeDrinks(S)) d.log.free = (d.log.free || 0) + 1; p.food = 0; p.had.food = 1; p.wc = Math.min(1, p.wc + 0.15); p.trash = N.litterFood; d.log.food += pays; say(p, 'ate'); p.happy += 0.5; if (pays) event(d, { k: 'cash', x: p.x, y: p.y, n: pays }); return; } else { p.shop = 0; p.had.shop = 1; d.log.shop += c.earns; say(p, 'bought'); }
   p.happy += 0.5; event(d, { k: 'cash', x: p.x, y: p.y, n: c.earns });
 }
 function tally(d, p) { // needs, counted when someone leaves the building
   for (const n of ['food', 'wc', 'shop']) { if (p.had[n]) d.log.met[n] = (d.log.met[n] || 0) + 1; else if (p[n] > (n === 'shop' ? 0.5 : 0.68)) d.log.unmet[n] = (d.log.unmet[n] || 0) + 1; }
-  if (p.saw) d.log.sawN++;
+  if (p.saw) d.log.sawN++; else if (p.nice) d.log.nice = (d.log.nice || 0) + niceOf(p);
 }
 export function causeOf(p) {
   if (p.lOut > 12 && p.lOut > p.lSec) return 'parking';
@@ -292,7 +297,7 @@ export function tick(S, d) {
       p.moving = false; if (p.st === SIT) d.log.seat += DT; else if (p.st === STAND) { d.log.stand += DT; if (p.out) d.log.full['gate' + p.g] = (d.log.full['gate' + p.g] || 0) + DT; if (p.sayT <= 0 && p.look % 2) say(p, p.out ? 'full' : 'stand'); }
       const f = d.flights[p.f]; p.timer -= DT;
       if (t >= f.dep - N.boardOpen + (p.look % 30) / 10) { leaveSeat(d, p); p.tx = p.x; p.ty = p.y; decide(S, d, p); } else if (p.timer <= 0) {
-        p.timer = 4; const want = p.food > N.want || p.wc > N.want * 1.05 || p.shop > N.want;
+        p.timer = 4; const want = p.food > (p.had.food ? N.want : N.want - d.thirst) || p.wc > N.want * 1.05 || p.shop > N.want;
         if (p.st === LOOK || want || p.st === STAND) { const was = p.seat, sl = p.slot; leaveSeat(d, p); p.tx = p.x; p.ty = p.y; const y0 = p.y; decide(S, d, p); if (was && p.goal?.seat === was && p.slot === sl) { p.st = SIT; p.goal = null; p.y = seatAt(d.seats[was], sl)[1]; } else p.y = y0; }
       }
     }

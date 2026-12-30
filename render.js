@@ -2,6 +2,9 @@
 import { P, toScreen, toWorld, axes, upright, setUpright } from './view.js';
 import { N, CHALLENGES } from './numbers.js';
 import { HX, KINDS, T, X, Y, LANES, FASTROW, DEEP, GATE, TW, DY, COUNTERS, CHUTE, tix, linesOf, layout, keyOf, ends } from './world.js';
+import { extrasOf } from './extras.js';
+import { itemsExtras, EXTRA_ICONS } from './extras-view.js';
+import { onFloor } from './world.js';
 import { groundOutside, itemsOutside, signsOutside, outsideSeen } from './parking-view.js';
 import { WALK, LINE, SERVED, SIT, LOOK, ABOARD, GONE, helped, loungeSeat } from './sim.js';
 
@@ -56,6 +59,7 @@ const ICON = {
   wide: (x, y) => { line('#fff', 2.6, [[x, y - 7], [x, y + 7]]); line('#fff', 2.6, [[x - 4, y - 3], [x, y - 7], [x + 4, y - 3]]); line('#fff', 2.6, [[x - 4, y + 3], [x, y + 7], [x + 4, y + 3]]); },
 };
 export const COLOR = { gate: '#3b5b92', window: '#2f7ea6', bath: '#2f6f94', cafe: '#a4511c', shop: '#8e3b7e', lounge: '#7d2438', seats: '#22756f', long: '#4b5a75', wide: '#4b5a75', main: '#3e4c96', fast: '#8a5a00', tickets: '#1f6b45', baggage: '#7a4a12', parking: '#2b5aa0', shuttle: '#8a5a00', desk: '#1f6b45', kiosk: '#5f4aa8', drop: '#8f4f12' };
+for (const k in EXTRA_ICONS) { COLOR[k] = EXTRA_ICONS[k].color; ICON[k] = (x, y) => EXTRA_ICONS[k].art(g, x, y); }
 const KIND_FLOOR = { cafe: '#f3c79a', shop: '#e6bfe0', bath: '#b9dcec', lounge: '#d9a7a0' };
 function badge(k, x, y, r = 13) { dot('#fff', x, y, r + 2); dot(COLOR[k], x, y, r); g.save(); g.translate(x, y); g.scale(r / 13, r / 13); ICON[k](0, 0); g.restore(); }
 export function thumb(cv, k) { const S = 3; cv.width = 34 * S; cv.height = 34 * S; g = cv.getContext('2d'); g.setTransform(S, 0, 0, S, 0, 0); badge(k, 17, 17, 14); }
@@ -170,14 +174,14 @@ function windowArt(p, items, S) {
 // A line on the floor: a colored carpet with a rope around it and arrows to the front.
 function carpet(rope, k, live) {
   const c = COLOR[k], set = rope;
-  for (let i = 0; i < rope.length; i++) { const x = X(rope[i]), y = Y(rope[i]); poly(live ? '#ffe08a' : shade(k === 'fast' ? '#f1d9a0' : k === 'main' ? '#b9c3ea' : k === 'gate' ? '#9dbbe8' : k === 'cafe' ? '#f3d0ae' : { lounge: '#eac0bd', desk: '#a9d9bf', kiosk: '#cfc4f0', drop: '#efcfa6' }[k] || '#e8c9e2', 1), flat(x, y, x + 1, y + 1, 0.3)); }
+  for (let i = 0; i < rope.length; i++) { const x = X(rope[i]), y = Y(rope[i]); poly(live ? '#ffe08a' : shade(k === 'fast' ? '#f1d9a0' : k === 'main' ? '#b9c3ea' : k === 'gate' ? '#9dbbe8' : /^ca/.test(k) ? '#f3d0ae' : { lounge: '#eac0bd', desk: '#a9d9bf', kiosk: '#cfc4f0', drop: '#efcfa6' }[k] || '#e8c9e2', 1), flat(x, y, x + 1, y + 1, 0.3)); }
   for (let i = 1; i < rope.length; i++) { const x = X(rope[i]) + 0.5, y = Y(rope[i]) + 0.5, dx = X(rope[i - 1]) + 0.5 - x, dy = Y(rope[i - 1]) + 0.5 - y; arrow(x + dx * 0.5, y + dy * 0.5, dx, dy, shade(c, 1.1), 0.15); }
   return [];
 }
-function ropes(rope, k, items) {
+function ropes(rope, k, items, dir = 0) { // `dir`: at a cart, the side its stand is on
   const c = COLOR[k]; for (let i = 0; i < rope.length; i++) {
     const x = X(rope[i]), y = Y(rope[i]), joins = [rope[i - 1], rope[i + 1]], has = (a, b) => joins.includes(T(a, b)), last = i === rope.length - 1;
-    const wallSide = i === 0 ? (k === 'gate' || k === 'desk' || k === 'drop' ? 'up' : k === 'main' || k === 'fast' ? 'right' : 'down') : '';
+    const wallSide = i === 0 ? (k === 'gate' || k === 'desk' || k === 'drop' ? 'up' : k === 'main' || k === 'fast' || dir > 0 ? 'right' : dir < 0 ? 'left' : 'down') : '';
     const side = (n, a, b, u, v, u2, v2) => { if (has(a, b) || n === wallSide || (last && rope.length > 1 && n === open(rope, i)) || rope.length === 1) return; const m = [(u + u2) / 2, (v + v2) / 2]; items.push([deep(m[0], m[1]), () => { line('#5b6472', 1.8, [P(u, v), P(u, v, 11)]); line('#5b6472', 1.8, [P(u2, v2), P(u2, v2, 11)]); const [p, q] = P(u, v, 10), [r, s] = P(u2, v2, 10), [e, f] = P(m[0], m[1], 7); g.beginPath(); g.moveTo(p, q); g.quadraticCurveTo(e, f, r, s); g.strokeStyle = c; g.lineWidth = 2.6; g.stroke(); }]); };
     side('up', x, y - 1, x + 0.04, y + 0.04, x + 0.96, y + 0.04); side('down', x, y + 1, x + 0.04, y + 0.96, x + 0.96, y + 0.96); side('left', x - 1, y, x + 0.04, y + 0.04, x + 0.04, y + 0.96); side('right', x + 1, y, x + 0.96, y + 0.04, x + 0.96, y + 0.96);
   }
@@ -204,20 +208,20 @@ export function draw(ctx, v, s, W, H, dpr) {
   for (let x = HX; x < HX + S.L; x++) { if (!seen(x)) continue; if (!used.has(x)) items.push([deep(x, 0) - 40, () => wall(x, 0, x + 1, 0, 22)]); if (!low.has(x)) items.push([deep(x + 0.5, S.w) + 0.2, () => wall(x, S.w, x + 1, S.w, 8)]); }
   items.push([deep(HX + S.L, S.w / 2) + 6, () => wall(HX + S.L, 0, HX + S.L, S.w, 8, '#cbd6e3')]);
   if (seen(0, HX)) security(S, items, t, S.pend); if (tix(S) && seen(-TW, 0)) ticketHall(S, items, t, d, k, calm); if (S.pend.tickets) poly('rgba(255,255,255,.35)', flat(-TW, 0, 0, 8), '#8a5a00', 3);
-  for (const l of lines) if (l.k !== 'bath' && l.rope.some((q) => seen(X(q)))) { const live = s.lineKey === l.key; if (l.rope.length > 1 || live) carpet(l.rope, l.k, live); ropes(l.rope, l.k, items); }
+  for (const l of lines) if (l.k !== 'bath' && l.rope.some((q) => seen(X(q)))) { const live = s.lineKey === l.key; if (l.rope.length > 1 || live) carpet(l.rope, l.k, live); ropes(l.rope, l.k, items, l.dir); }
   // In and out arrows
   if (tix(S)) for (const k in COUNTERS) if (!tix(S)[COUNTERS[k].n]) { g.globalAlpha = 0.35; arrow(X(COUNTERS[k].front) + 0.5, Y(COUNTERS[k].front) + 0.5, 0, k === 'kiosk' ? 1 : -1, COLOR[k], 0.24); g.globalAlpha = 1; } // not open yet, but its line will start here
-  for (const l of lines) { const x = X(l.front) + 0.5, y = Y(l.front) + 0.5, c = COLOR[l.k]; if (l.k === 'gate') { if (!l.p.shut) arrow(x, y, 0, -1, c, 0.24); } else if (l.k === 'main' || l.k === 'fast') arrow(x, y, 1, 0, c, 0.24); else if (COUNTERS[l.k]) arrow(x, y, 0, l.k === 'kiosk' ? 1 : -1, c, 0.24); else { arrow(x, y, 0, 1, c, 0.24); arrow(X(l.exit) + 0.5, y, 0, -1, '#7a8395', 0.2); } }
+  for (const l of lines) { const x = X(l.front) + 0.5, y = Y(l.front) + 0.5, c = COLOR[l.k]; if (l.k === 'gate') { if (!l.p.shut) arrow(x, y, 0, -1, c, 0.24); } else if (l.k === 'main' || l.k === 'fast' || l.dir) arrow(x, y, l.dir || 1, 0, c, 0.24); else if (COUNTERS[l.k]) arrow(x, y, 0, l.k === 'kiosk' ? 1 : -1, c, 0.24); else { arrow(x, y, 0, 1, c, 0.24); arrow(X(l.exit) + 0.5, y, 0, -1, '#7a8395', 0.2); } }
   arrow(0.5, 4.5, 1, 0, '#e4572e', 0.28); if (tix(S)) arrow(-TW + 0.5, DY + 1, 1, 0, '#e4572e', 0.28);
   let n = 0; const signs = [];
   for (const p of S.pieces) {
     if (!shown(p)) { if (p.k === 'gate') n++; continue; }
-    if (p.k === 'gate') { gateArt({ ...p, building: p.from > S.day }, n, items, left(p)); signs.push([p.x + 2.5, D, String(n + 1), p, n]); n++; } else if (p.k === 'window') windowArt(p, items, S); else if (p.k === 'seats') seatsArt(p, items); else roomArt(S, p, items, t, d ? d.rt[keyOf(p)] : { dirt: p.dirt || 0 }, calm);
+    if (p.k === 'gate') { gateArt({ ...p, building: p.from > S.day }, n, items, left(p)); signs.push([p.x + 2.5, D, String(n + 1), p, n]); n++; } else if (p.k === 'window') windowArt(p, items, S); else if (p.k === 'seats') seatsArt(p, items); else if (!onFloor(p)) roomArt(S, p, items, t, d ? d.rt[keyOf(p)] : { dirt: p.dirt || 0 }, calm);
   }
-  if (s.ghost) { const p = s.ghost, q = [], keep = items.length; if (p.k === 'gate') { items.push([-1e5, () => gateFloor(p, n, [])]); gateArt(p, n, items); } else if (p.k === 'window') windowArt(p, items, S); else if (p.k === 'seats') seatsArt(p, items); else roomArt(S, p, items, t, null, calm); for (let i = keep; i < items.length; i++) { const f = items[i][1]; items[i][1] = () => { g.globalAlpha = 0.75; f(); g.globalAlpha = 1; }; } }
+  if (s.ghost) { const p = s.ghost, q = [], keep = items.length; if (p.k === 'gate') { items.push([-1e5, () => gateFloor(p, n, [])]); gateArt(p, n, items); } else if (p.k === 'window') windowArt(p, items, S); else if (p.k === 'seats') seatsArt(p, items); else if (onFloor(p)) itemsExtras(g, extrasOf({ pieces: [p] }), items, t, calm); else roomArt(S, p, items, t, null, calm); for (let i = keep; i < items.length; i++) { const f = items[i][1]; items[i][1] = () => { g.globalAlpha = 0.75; f(); g.globalAlpha = 1; }; } }
   // Planes go under the building's own walls but over the runway.
   const { tail } = CHALLENGES[S.ch], fly = []; gates.forEach((p, i) => { if (p.shut || (p.from > S.day)) return; const a = planeAt(d, p.x); if (a && (a.up || shown(p))) { fly.push([p, a, i]); if (!a.up) plane(a.x, a.y, a.turn, 0, tail || TAILS[i % 7]); } });
-  if (s.spots) for (const p of s.spots) { const size = KINDS[p.k].size, side = KINDS[p.k].side, y0 = side === 'run' ? -0.5 : side === 'wall' ? S.w : p.y, y1 = side === 'run' ? 0 : side === 'wall' ? S.w + 0.5 : p.y + 1; poly('#ffd84f', flat(p.x, y0, p.x + size, y1)); }
+  if (s.spots) for (const p of s.spots) { const size = KINDS[p.k].size, side = KINDS[p.k].side, y0 = side === 'run' ? -0.5 : side === 'wall' ? S.w : p.y, y1 = side === 'run' ? 0 : side === 'wall' ? S.w + 0.5 : p.y + KINDS[p.k].deep; poly('#ffd84f', flat(p.x, y0, p.x + size, y1)); }
   if (d) {
     for (let i = d.first || 0; i < d.next; i++) { const p = d.people[i]; if (p.st === GONE) continue;
       if (p.st === ABOARD) continue; if (p.st === SERVED && p.line?.startsWith('bath')) continue;
@@ -226,6 +230,7 @@ export function draw(ctx, v, s, W, H, dpr) {
     for (const c of d.cleaners) { const x = c.px + (c.x - c.px) * k, y = c.py + (c.y - c.py) * k, [a, b] = P(x, y); items.push([deep(x, y), () => person(a, b, { look: c.n * 5 + 2, t, moving: c.moving, face: c.hx * axes.x[0] + c.hy * axes.y[0] >= 0 ? 1 : -1, bag: false, vest: true, fine: true })]); }
   }
   if (near) itemsOutside(g, out, items, yard, v.zoom);
+  itemsExtras(g, extrasOf(S, d).filter((q) => seen(q.x, q.x + q.w)), items, t, calm); // cart, decorations and old things
   items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
   for (const [, a, i] of fly) if (a.up) plane(a.x, a.y, a.turn, a.up, tail || TAILS[i % 7]);
   if (s.box) { const [x0, y0, x1, y1] = s.box; poly(null, flat(x0, y0, x1, y1), '#e4572e', 4); }

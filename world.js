@@ -11,8 +11,16 @@ export const refile = (t, from) => ((t / from) | 0) * STRIDE + (from > 60 && t %
 export const KINDS = {
   gate: { name: 'Gate', side: 'run', size: 5 }, window: { name: 'Big window', side: 'run', size: 5 },
   bath: { name: 'Bathroom', side: 'wall', size: 4 }, cafe: { name: 'Café', side: 'wall', size: 4 }, shop: { name: 'Shop', side: 'wall', size: 3 },
-  seats: { name: 'Seats', side: 'floor', size: 2 }, lounge: { name: 'Lounge', side: 'wall', size: 6 },
+  seats: { name: 'Seats', side: 'floor', size: 2, deep: 1 }, lounge: { name: 'Lounge', side: 'wall', size: 6 },
+  // On the floor, like the seats: `size` tiles along the hall and `deep` across it. `line`: people line up at it. `old`: was here before the airport, so nobody can buy, move or sell it. New kinds go at the end: the order of this list is the order of pieces in saves.
+  cart: { name: 'Coffee cart', side: 'floor', size: 2, deep: 1, line: true }, plant: { name: 'Plant', side: 'floor', size: 1, deep: 1 }, flowers: { name: 'Flower box', side: 'floor', size: 2, deep: 1 }, statue: { name: 'Statue', side: 'floor', size: 1, deep: 1 },
+  fountain: { name: 'Fountain', side: 'floor', size: 2, deep: 2, old: true }, clock: { name: 'Old clock', side: 'floor', size: 1, deep: 1, old: true },
 };
+export const onFloor = (p) => KINDS[p.k].side === 'floor', lined = (k) => KINDS[k].side !== 'floor' || !!KINDS[k].line, stays = (p) => !!p.keep || !!KINDS[p.k].old; // stands on the floor; can have a line (a piece without one has no `rope`); can't be moved or sold
+export const fresh = (k, x, y) => ({ k, x, ...(KINDS[k].side === 'floor' ? { y } : {}), ...(lined(k) ? { rope: [] } : {}) }); // a new piece
+export const cartEnds = (p) => { const a = [p.x, p.y], b = [p.x + 1, p.y]; return p.flip ? [b, a] : [a, b]; }; // where the stand is, and the tile in front of it, where its line starts
+const footOf = (p) => { const { size, deep } = KINDS[p.k], o = []; for (let y = 0; y < deep; y++) for (let x = 0; x < size; x++) o.push([p.x + x, p.y + y]); return o; }; // every tile it needs
+export const solidOf = (p) => (p.k === 'cart' ? [cartEnds(p)[0]] : footOf(p)); // the tiles nobody can walk on. In front of a cart there is a line, which has its own rules
 // What stands in every gate room, counted from its left end: the door in the middle of the far wall, the desk beside it, seats along both sides. Two people sit on a seat tile.
 export const GATE = { door: [2, -DEEP], desk: [[0, -DEEP], [1, -DEEP]], seats: [[0, -3], [4, -3], [0, -2], [4, -2]] };
 const PATHS = [[[2, -3], [2, -2], [2, -1]], [[3, -4], [4, -4], [4, -3], [3, -3], [2, -3], [2, -2], [3, -2]]];
@@ -23,7 +31,7 @@ export const COUNTERS = { desk: { front: T(-7, 2), y: 1.45, x: [-7, -6, -8, -5, 
 const KEEP = [T(-TW, DY), T(-TW, DY + 1), T(-1, DY), T(-1, DY + 1)]; // both doors of the ticket hall are two tiles wide
 export const CHUTE = -3.5, ENTRY = T(-TW, DY), tix = (S) => S.ups?.tickets || null; // where the belts end: the way down to the baggage level (baggage.js)
 export const DOOR = T(0, DY), LANES = [2, 1, 3, 0, 4], FASTROW = 6;
-export const keyOf = (p) => p.k + p.x + (p.k === 'seats' ? '_' + p.y : '');
+export const keyOf = (p) => p.k + p.x + (onFloor(p) ? '_' + p.y : ''), kindOf = (key) => /^[a-z]+/i.exec(key)[0];
 export const sortPieces = (list) => list.sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k) || a.x - b.x || (a.y || 0) - (b.y || 0));
 export function isFloor(S, x, y) {
   if (y >= ROWS) return false; if (x < 0) return x >= -TW && y > 0 && y < ROWS - 1 && !!tix(S); if (y < 0) return y >= -DEEP && S.pieces.some((p) => p.k === 'gate' && x >= p.x && x < p.x + 5);
@@ -42,12 +50,14 @@ export function linesOf(S) { // everything that serves people one after another
   for (const p of S.pieces) {
     if (p.k === 'gate') out.push({ key: keyOf(p), k: 'gate', x: p.x, p, front: T(p.x + GATE.door[0], GATE.door[1]), rope: [T(p.x + GATE.door[0], GATE.door[1]), ...(p.rope || [])] });
     else if (p.k === 'cafe' || p.k === 'shop' || p.k === 'bath' || p.k === 'lounge') { const [a, b] = ends(S, p); out.push({ key: keyOf(p), k: p.k, x: p.x, p, front: a, exit: b, rope: [a, ...(p.rope || [])] }); }
+    else if (p.k === 'cart') { const [, [x, y]] = cartEnds(p); out.push({ key: keyOf(p), k: 'cart', x: p.x, p, front: T(x, y), dir: p.flip ? 1 : -1, rope: [T(x, y), ...(p.rope || [])] }); } // `dir`: which way they look while they order. They leave the way they came
   }
   return out;
 }
 const near4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const NO = {
   wall: 'It has to fit along the wall', floor: 'That is not free floor', taken: 'Something is already there', start: 'Keep this free: a line for other counters starts here',
+  stays: 'This stays: it\'s older than the airport',
   cut: 'People could not get past', curl: 'Leave a way in to the end of the line', security: 'Keep the security exit clear', rope: 'A line can only turn on free floor', room: 'This line stays inside its gate', aisle: 'Keep the space at the counters clear', hall: 'This line stays in the ticket hall',
 };
 const roomsOf = (S) => { const r = new Uint8Array(STRIDE); let n = 1; for (const p of S.pieces) if (p.k === 'gate') { r.fill(n, Math.max(0, p.x), Math.max(0, p.x + 5)); n++; } return r; };
@@ -58,7 +68,7 @@ export function check(S) {
   for (const p of S.pieces) {
     const { side, size } = KINDS[p.k];
     if (p.x < HX || p.x + size > HX + S.L) return 'wall';
-    if (side === 'floor') { for (let i = 0; i < size; i++) { if (p.y < 0 || !isFloor(S, p.x + i, p.y)) return 'floor'; const t = T(p.x + i, p.y); if (taken[t]) return 'taken'; taken[t] = 1; } } else {
+    if (side === 'floor') { for (const [x, y] of footOf(p)) if (!(y >= 0) || !isFloor(S, x, y)) return 'floor'; for (const [x, y] of solidOf(p)) { const t = T(x, y); if (taken[t]) return 'taken'; taken[t] = 1; } } else {
       const used = side === 'run' ? run : wall;
       for (let i = 0; i < size; i++) { if (used.has(p.x + i)) return 'taken'; used.add(p.x + i); }
     }
@@ -84,7 +94,7 @@ export function check(S) {
 export function layout(S, lines = linesOf(S)) {
   const solid = new Uint8Array(SIZE).fill(1), room = roomsOf(S), seats = {}, gates = lines.filter((l) => l.k === 'gate');
   for (let y = -DEEP; y < ROWS; y++) for (let x = -TW; x < XM; x++) if (y < 0 ? room[x] : isFloor(S, x, y)) solid[T(x, y)] = 0;
-  for (const p of S.pieces) if (p.k === 'seats') solid[T(p.x, p.y)] = solid[T(p.x + 1, p.y)] = 1;
+  for (const p of S.pieces) if (onFloor(p)) for (const [x, y] of solidOf(p)) solid[T(x, y)] = 1;
   for (const l of gates) for (const [a, b] of GATE.desk) solid[T(l.x + a, b)] = 1;
   for (const l of lines) for (const t of l.rope) solid[t] = 1;
   for (const l of gates) { seats[l.key] = GATE.seats.map(([a, b]) => T(l.x + a, b)).map((t) => (l.rope.includes(t) ? -1 : t)); for (const t of seats[l.key]) if (t >= 0) solid[t] = 1; }
@@ -140,10 +150,16 @@ export function settle(S) {
   if (!check(S)) { const stay = new Set(); for (const [r, t] of gone.reverse()) if (!stay.has(r)) { r.push(t); if (check(S)) { r.pop(); stay.add(r); } } } // the guess was the longest line, so another may have been cut for nothing: that one gets its end back
   return !check(S);
 }
-export function spots(S, k) { // every place this piece could go
+// The hall gets a tile wider and its wall side steps back. What stands on that half of the floor goes with it, but old things stay where they are, and so does whatever would end up on top of something that stays.
+export function stepBack(S, half) {
+  const all = S.pieces.filter(onFloor), go = new Set(all.filter((p) => p.y >= half && !stays(p))), at = (p, by) => footOf(p).map(([x, y]) => T(x, y + by));
+  for (let again = true; again;) { again = false; const full = new Set(all.flatMap((p) => (go.has(p) ? [] : at(p, 0)))); for (const p of go) if (at(p, 1).some((t) => full.has(t))) { go.delete(p); again = true; } }
+  for (const p of go) { p.y++; if (p.rope) p.rope = p.rope.map((t) => t + STRIDE); }
+}
+export function spots(S, k, like = null) { // every place this piece could go. `like`: more about the piece, such as { flip: true }
   const out = [], { side, size } = KINDS[k];
   for (let y = 0; y < (side === 'floor' ? S.w : 1); y++) for (let x = HX; x + size <= HX + S.L; x++) {
-    const p = { k, x }; if (side === 'floor') p.y = y; const s = { ...S, pieces: [...S.pieces, p] }; if (!check(s)) out.push(p);
+    const p = { k, x }; if (side === 'floor') p.y = y; if (like) Object.assign(p, like); const s = { ...S, pieces: [...S.pieces, p] }; if (!check(s)) out.push(p);
   }
   return out;
 }

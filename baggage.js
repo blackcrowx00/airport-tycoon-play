@@ -4,6 +4,7 @@
 import { N, BAGGAGE as B } from './numbers.js';
 import { HX } from './world.js';
 import { bagsDown } from './sim.js';
+import { adFill } from './extras.js';
 import { makeRng } from './rng.js';
 
 export const DT = N.tick;
@@ -268,7 +269,7 @@ export function pretend(S, day = S.day) {
   N.waves.forEach((w, i) => gates.forEach((g, j) => flights.push({ g, w: i, dep: w.at + c.shift + j * w.gap * Math.min(1, N.spread / Math.max(1, gates.length - 1)) }))); flights.sort((a, b) => a.dep - b.dep || a.g - b.g);
   // The same dice as makeDay and errand in sim.js, so these are the bags of the very people who are booked. A test compares the two.
   flights.forEach((f, i) => {
-    const people = clamp(Math.round(N.seats * clamp(fill * N.waves[f.w].fill + (S.ads || S.adsToday ? N.adsFill : 0) + c.fill * word, 0, 1) + (makeRng(S.seed + day * 977 + f.w * 71 + f.g * 13)() - 0.5) * 2), 0, N.seats);
+    const people = clamp(Math.round(N.seats * clamp(fill * N.waves[f.w].fill + (S.ads || S.adsToday ? N.adsFill : 0) + adFill(S, f.g) + c.fill * word, 0, 1) + (makeRng(S.seed + day * 977 + f.w * 71 + f.g * 13)() - 0.5) * 2), 0, N.seats);
     for (let n = 0; n < people; n++) {
       const r = makeRng(S.seed * 17 + day * 7919 + f.w * 3571 + f.g * 911 + n * 101), v = (a, b) => a + (b - a) * r(); if (r() >= c.bags * word) continue; r(); const big = r() < c.big, lead = v(...c.lead), q = makeRng(S.seed * 31 + day * 100003 + f.w * 9176 + f.g * 523 + n * 6151), at = f.dep - (N.early[0] + (N.early[1] - N.early[0]) * q()) - Math.max(0, f.g + 2 - HX - N.farFrom) / N.farPace - lead + v(...c.counter);
       bags.push({ f: i, at: Math.max(1, at), big, look: Math.floor(q() * 1e6) });
@@ -282,6 +283,6 @@ export function playPretend(S, day = S.day, each = null, p = pretend(S, day)) { 
 // Tomorrow, played through once with today's belts and staff. `level`: 0 fine, 1 a few bags in danger, 2 many.
 let asked = '', told = null; // the same question is asked many times a second
 export function outlookBags(S) {
-  const key = JSON.stringify([S.seed, S.day, S.phase, S.L, S.appeal, S.ads, S.adsToday, S.ups.tickets, level(S), gatesOf(S).map((p) => [p.x, p.shut, p.from])]); if (key !== asked) { asked = key; told = nextBags(S); } return told;
+  const key = JSON.stringify([S.seed, S.day, S.phase, S.L, S.appeal, S.ads, S.adsToday, S.ad, S.ups.tickets, level(S), gatesOf(S).map((p) => [p.x, p.shut, p.from])]); if (key !== asked) { asked = key; told = nextBags(S); } return told;
 }
 function nextBags(S) { const s = S.phase === 'report' ? { ...S, day: S.day + 1 } : S, d = playPretend(s, s.day, null, s.ups.tickets?.lines ? bagsDown(s) : undefined), r = bagReport(s, d), top = r.bad[0], sh = share(d.log); return { bags: r.bags, missed: r.missed, late: r.late, level: sh > 0.08 ? 2 : sh > 0.015 ? 1 : 0, text: top?.text || '', fix: top?.fix || '', x: top?.x, y: top?.y }; }

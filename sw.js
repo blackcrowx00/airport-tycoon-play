@@ -3,34 +3,42 @@
 // A version is stored whole and checked file by file, or not at all. A new one waits until no page has the game open, or
 // until the player asks for it on the start screen, so two versions never mix. Saves live elsewhere and are never touched.
 // <list>
-const VERSION = 'a5fe486b9da3a51f';
+const VERSION = '2e8eb055c35ea523';
 const FILES = {
-  'baggage-ui.js': '6ec2bb058f821aed',
+  'baggage-ui.js': '03afcedd2bbd9802',
   'baggage-view.js': '685067980cfad659',
-  'baggage.js': '2abecf7d299cddf9',
+  'baggage.js': 'ce32948d63a2497d',
+  'earns.js': '66973c53f641131b',
+  'extras-ui.js': '6553f8e488fb91d5',
+  'extras-view.js': '954426bd6419eaac',
+  'extras.js': 'b0470bd24f583446',
   'fonts/OpenDyslexic-OFL.txt': '797cb441b593b332',
   'fonts/opendyslexic-latin-400-normal.woff2': 'f007004af3cda5d8',
-  'game.js': 'ae49a4bb480c80e3',
+  'game.js': '057dbe30395c6e36',
+  'gateline.js': 'dccafc22fd352d49',
   'icons/icon-180.png': '4cd429ec2218f056',
   'icons/icon-192.png': '6434f85b005073aa',
   'icons/icon-512.png': '62790b2566bdab3d',
   'icons/maskable-512.png': 'ee84e0ee2a1ee10d',
-  'index.html': '87345ae1969d4ff1',
+  'index.html': 'ebd198d760e73923',
   'intro.js': '72046e61ce47fd09',
-  'main.js': '3c8731a341dcd279',
+  'main.js': 'a543a711930fb45a',
   'manifest.webmanifest': 'da37f44d704cdf14',
-  'numbers.js': '7651f34063b95556',
+  'numbers.js': '6680a18eee5d9718',
   'offline.js': '681e73a34fd1ef56',
   'parking-view.js': '371204216dc31315',
   'parking.js': '551afe8b2477d4d5',
-  'render.js': '5c3d2d033e57bbff',
+  'render.js': '3390816c91a9b11b',
   'rng.js': '4e77c1e2cc3844c8',
   'saves.js': 'b2e62abb0e8a7d87',
-  'sim.js': 'e0d0b4f7fc95d655',
+  'signs.js': '622e10e3beefcf15',
+  'sim.js': '7bd631ce0c35d30f',
   'sound.js': '55886c20d30603e7',
+  'today-ui.js': '51a77a0ee9f67683',
+  'today.js': 'e07cafd6c30858e2',
   'view.js': 'b79f28987d531c55',
-  'words.js': 'f336ec090b11855d',
-  'world.js': '156995627285c53c',
+  'words.js': '75ae687fb3140bbb',
+  'world.js': '167b25bf866364ed',
 };
 // </list>
 const HERE = self.registration.scope, MINE = `airport-terminal ${new URL(HERE).pathname} `, CACHE = MINE + VERSION; // the folder is in the name: other games may share the address

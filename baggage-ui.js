@@ -30,7 +30,7 @@ export function mountBaggage(root, host) {
 
   // ---------- where to look ----------
   const edges = () => { const s = getComputedStyle(low.querySelector('#lowui')); return { b: parseFloat(s.bottom) || 10, r: parseFloat(s.right) || 10, l: parseFloat(s.left) || 10 }; };
-  function free() { const up = H > W, side = !up && (mode === 'draw' ? 128 : dock.querySelector('.card') ? 318 : 0), top = Math.min(...[low.querySelector('#warn'), say, strip, dock].filter((e) => e?.offsetHeight && getComputedStyle(e).position !== 'fixed').map((e) => e.getBoundingClientRect().top), H - 20), e = edges(); const bar = hasBar(), y = up ? (host.safe?.().t ?? 28) + 34 : 26; return { x: up ? 6 : e.l, y, w: up ? W - 12 - (bar ? 46 : 0) : W - e.l - Math.max(12, side ? side + 16 : e.r), h: Math.max(80, top - y - 8 - (bar && !up ? 46 : 0)) }; }
+  function free() { const up = H > W, side = !up && (mode === 'draw' ? 128 : dock.querySelector('.card') ? 318 : 0), top = Math.min(...[low.querySelector('#warn'), low.querySelector('#follow'), say, strip, dock].filter((e) => e?.offsetHeight && getComputedStyle(e).position !== 'fixed').map((e) => e.getBoundingClientRect().top), H - 20), e = edges(); const bar = hasBar(), y = up ? (host.safe?.().t ?? 28) + 34 : 26; return { x: up ? 6 : e.l, y, w: up ? W - 12 - (bar ? 46 : 0) : W - e.l - Math.max(12, side ? side + 16 : e.r), h: Math.max(80, top - y - 8 - (bar && !up ? 46 : 0)) }; }
   const hasBar = () => S().L > 35 && ['idle', 'gate', 'belt'].includes(mode); // the bar that shows the whole hall. main.js draws it
   const long = () => H > W ? free().h / axes.x[1] : free().w / axes.x[0], ends = () => ({ x0: mode === 'draw' ? HX - 1 : -0.6, x1: HX + S().L + 0.5 });
   function home(fast) {

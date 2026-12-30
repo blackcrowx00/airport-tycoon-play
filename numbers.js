@@ -20,6 +20,17 @@ export const N = {
   // Comfort: guests add up to `lift` to it, all of it when `liftAt` of the people who fly were guests. People who find it full take some off: `away` for each tenth of the people who fly, at most `awayMost`.
   // Advice: `busy` is the share of guests that may find it full before it says to ask more. `poor`: below this share of its places over the day it is called nearly empty. `gates`: from this many gates on the airline in New Wings suggests one.
   lounge: { at: 20, need: { flown: 1400 }, fee: [6, 12], serve: 3, least: 12, errand: 15, back: 2, slack: 1.35, purse: [0, 8], spare: 0.05, fast: 4, lift: 0.8, liftAt: 0.25, away: 0.25, awayMost: 0.5, busy: 0.25, poor: 0.25, gates: 6 },
+  // The coffee cart: a small café on the floor. Two tiles, one of them is where people order. `earns` for each person.
+  cart: { time: 3.5, at: 1, earns: 3 },
+  // Things people like to look at: `likes` is how much someone enjoys each kind, against 1 for a big window. Each kind counts once for each person, and every further one only adds its share of what is still missing, up to `most`. `near`: from this many columns away. Someone stuck in a crowd sees none of it.
+  pretty: { likes: { plant: 0.15, flowers: 0.2, statue: 0.25, fountain: 0.3, clock: 0.2 }, near: 2, most: 0.5, blame: 0.25 },
+  // Ads beside the one-day one (`price.ads` and `adsFill`). One campaign at a time, paid at the start. `fill`: how much fuller planes are, 1 is a whole plane.
+  // Free drinks bring nobody extra: people want one this much sooner than a meal (`food`, see `want`), a café or cart gets `pays` of its usual money, and Comfort gains up to `lift`, all of it when `liftAt` of the people who fly had one.
+  campaigns: {
+    posters: { name: 'Posters in town', price: 300, days: 4, fill: 0.1 },
+    gate: { name: 'Ads for one gate', price: 70, days: 3, fill: 0.4 },
+    free: { name: 'Free drinks', price: 90, days: 2, food: 0.3, pays: 0.4, lift: 0.8, liftAt: 0.25 },
+  },
   muddle: 1.9, // gates, cafes and shops: service slows by this while people crowd around outside the line
   hurry: 0.25, hurryFrom: 0.4, swamp: 1.55, // security: staff work this much faster once the line is full, from this full on. With people outside the line it gets slower, up to this much
   slowDay: 0.95, // the forecast calls security fine only if it also copes when the staff are this much slower
@@ -42,9 +53,9 @@ export const N = {
   trouble: { missed: 0.08, lines: 0.04, big: 0.17 }, // when the advice puts mending first: this share of the people missed planes, or this share because of a line, or one thing in the evening's list hurt this much for each person
   deep: 400, // this much in the red, after two days at a loss, the evening says it will be hard to turn around
   fare: 6, hallDay: 1.8, start: { cleaners: 0, lanes: 2 },
-  price: { kiosk: 120, gate: 450, window: 250, bath: 200, cafe: 300, shop: 300, lounge: 900, seats: 60, floor: 15, wide: 10, fast: 500, scanner: 750, ads: 150 },
+  price: { kiosk: 120, gate: 450, window: 250, bath: 200, cafe: 300, shop: 300, lounge: 900, seats: 60, cart: 120, plant: 25, flowers: 40, statue: 90, floor: 15, wide: 10, fast: 500, scanner: 750, ads: 150 },
   priceBefore: { gate: 600, floor: 30 }, // what these cost before 2026-12-30: a day saved back then is played again at the prices of that day
-  day: { desk: 65, kiosk: 8, drop: 45, gate: 45, window: 5, bath: 10, cafe: 60, shop: 60, lounge: 220, seats: 0, fast: 45, scanner: 20, lane: 90, cleaner: 60 },
+  day: { desk: 65, kiosk: 8, drop: 45, gate: 45, window: 5, bath: 10, cafe: 60, shop: 60, lounge: 220, seats: 0, cart: 25, plant: 2, flowers: 3, statue: 1, fountain: 12, clock: 3, fast: 45, scanner: 20, lane: 90, cleaner: 60 },
   back: 0.5, adsFill: 0.2,
   maxLong: 60, maxWide: 6, stepLong: 5, maxLanes: 5, maxCleaners: 4,
   // Stars and score
@@ -114,6 +125,13 @@ export const CHALLENGES = {
     at: { lounge: { flown: 2400 } }, // the other upgrades are here already. A lounge is offered around day 6 or 7, when the worst is mended
     goal: { gates: 10, stars: 2.7, earn: 1500 }, fit: { bath: 2, cafe: 3, shop: 3.4, window: 5 }, // for the list of what is in order: how many gates share one of these
   },
+  // A protected building. `keep`: this piece stays where it is, and can't be sold. A fountain and an old clock always stay. The shops leave gaps of 3 tiles between them, and a café or bathroom needs 4.
+  marble: {
+    name: 'Marble Hall', kind: 'Protected', level: 'Hard', after: 'pebble', days: 12, seed: 67, L: 35, w: 4, money: 2200, appeal: 42, loan: 0,
+    pieces: [['gate', 8], ['gate', 18], ['gate', 23], ['window', 13, 0, { keep: true }], ['window', 28, 0, { keep: true }], ['shop', 11, 0, { keep: true }], ['shop', 17, 0, { keep: true }], ['shop', 23, 0, { keep: true }], ['shop', 29, 0, { keep: true }], ['bath', 34], ['fountain', 15, 1], ['clock', 25, 2]],
+    story: 'Marble Hall is older than flying, and it is protected. Its shops, its windows, a fountain and a big clock stay where they are. Fit a working airport around them.',
+    goal: { gates: 6, stars: 3 },
+  },
 };
 // Upgrades that open during a game. `at`: what it takes to be offered one. `start`: how it looks when it is new. They live in `S.ups`, and in `S.pend` until the morning.
 export const UPGRADES = {
@@ -171,3 +189,12 @@ export const BAGGAGE = {
 UPGRADES.parking = PARK.ups.parking; UPGRADES.baggage = BAGGAGE.upgrade; UPGRADES.shuttle = PARK.ups.shuttle;
 // Everything a game offers one day, with a note in the morning, in this order. A lounge is no upgrade: it is a room like a café, and there can be more than one.
 export const OFFERS = ['tickets', 'parking', 'baggage', 'lounge', 'shuttle'];
+// The list of today, where everybody is, and the ribbons (today.js). None of this changes a day, stars or money.
+export const TODAY = {
+  look: 5, grow: 1.03, // steps between two looks at the lines, the litter and the other floors. The people are counted four times as rarely, and only when there are `grow` times as many as at the fullest moment so far
+  line: 3, gate: 5, room: 3, lasts: 3, // a line counts as full with more than `line` people outside it (`gate`: at a gate's door), a gate room with more than `room` waiting in the hall. It has to last this many seconds
+  litter: [0.4, 0.3], quit: 3, // the floor is dirty from the first number on, and clean again below the second. This many people have to give up on a place before it is told
+  most: 80, planes: 3, // the longest list that is kept, and more planes than this in one rush are told together
+  // Ribbons. None on a day at a loss, with less Comfort than `comfort`, or when more than `missed` of the people missed their plane. The same one again only after `rest` days, and at most `evening` on one evening.
+  ribbon: { evening: 2, rest: 4, missed: 0.08, comfort: 5, from: 3, /* a record counts from this day on */ aboard: 130, /* people who flew, at least */ floors: 0.9, floorsFlown: 150, quick: 0.5, /* seconds better than ever */ quickMost: 15, crowd: 1.05, /* times the best day */ climb: 3, climbBy: 0.15, /* stars, over that many evenings */ even: 6, bags: 40 },
+};

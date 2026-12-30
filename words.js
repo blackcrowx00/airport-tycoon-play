@@ -43,7 +43,13 @@ export const CARDS = {
     { title: 'Run it well', lead: 'It means more people, and money for every bag. A few come at first, more each day.', rows: [['main', 'Each kind has its own line. You draw it.'], ['gate', 'Slow lines here make people miss planes.']], last: 'You can win without it. It needs money to buy and people to staff it.' },
   ] },
 };
+Object.assign(SAY, {
+  plant: ['A plant! It is doing better than me.', 'I touched it. It is real.'], flowers: ['Flowers. For me? For everyone. Fine.', 'It smells like a garden and jet fuel.'], statue: ['It is a circle. I feel seen.', 'I would have made it bigger.'],
+  fountain: ['I made a wish. It was about legroom.', 'Splashing. Now I need a bathroom.'], clock: ['That clock has seen a lot of late people.', 'It ticks louder when I am late.'],
+});
 export const PIECE_TIP = {
+  cart: 'A small café on the floor. One person at a time, but quick. Needs no wall. Draw it a line.', plant: 'For people who pass no big window. Ten plants do no more than one.', flowers: 'People like them more than a plant. A big window is still better.', statue: 'People like it the most of the three. Put it where many walk by.',
+  fountain: 'People like to look at it.', clock: 'People like to look at it.',
   parking: 'More people come, and many drive. They pay to park and walk in. A full car park makes them late.',
   shuttle: 'A cheap far lot and buses to the door. Many more people, in groups of 12. Is security ready for them?',
   gate: 'More flights, so more people and money. Also more people at security. Has 8 seats and room for a line.', window: 'People love a view. Makes your stars rise.', bath: 'One fills up and gets dirty fast.', cafe: 'Feeds people and earns money. Draw it a line.', shop: 'Earns the most, from people with time to spare.', seats: 'For people who find no seat in their gate.',
@@ -59,7 +65,7 @@ export const bagOf = (p) => pick(BAGS, p.look >> 4);
 export function thought(p, S, d) {
   if (p.st === 7) return pick(SAY.miss, p.look); if (p.st === 6) return pick(SAY.aboard, p.look);
   const n = p.look >> 7; if (p.sayT > 0 && SAY[p.say]) return pick(SAY[p.say], n);
-  if (p.st === 1 || p.st === 2) { const k = p.line; if (SAY[k] && /^(desk|kiosk|drop)$/.test(k)) return pick(SAY[!p.inR && p.st === 1 ? 'tix-out' : k], n); if (k === 'main' || k === 'fast') return pick(SAY[!p.inR && p.st === 1 ? 'sec-open' : 'sec-line'], n); if (k.startsWith('gate')) return pick(SAY.gateline, n); return pick(SAY[k.startsWith('cafe') ? 'food' : k.startsWith('shop') ? 'shop' : k.startsWith('lounge') ? (p.st === 2 ? 'lounge' : 'lounge-line') : 'rush-wc'], n); }
+  if (p.st === 1 || p.st === 2) { const k = p.line; if (SAY[k] && /^(desk|kiosk|drop)$/.test(k)) return pick(SAY[!p.inR && p.st === 1 ? 'tix-out' : k], n); if (k === 'main' || k === 'fast') return pick(SAY[!p.inR && p.st === 1 ? 'sec-open' : 'sec-line'], n); if (k.startsWith('gate')) return pick(SAY.gateline, n); return pick(SAY[/^ca/.test(k) ? 'food' : k.startsWith('shop') ? 'shop' : k.startsWith('lounge') ? (p.st === 2 ? 'lounge' : 'lounge-line') : 'rush-wc'], n); }
   if (p.st === 3) return pick(SAY.sit, n); if (p.st === 4) return pick(p.out ? SAY.full : SAY.stand, n); if (p.st === 5) return pick(SAY.view, n);
   if (p.goal?.line?.startsWith('gate')) return pick(SAY.board, n); if (p.lWalk > 8 && p.goal?.seat?.startsWith('gate')) return pick(SAY.far, n); return pick(SAY.stroll, n);
 }
