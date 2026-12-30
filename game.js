@@ -3,6 +3,7 @@ import { N, CHALLENGES, UPGRADES } from './numbers.js';
 import { KINDS, check, settle, spots, canGrow, keyOf, sortPieces, drawTo, linesOf, isFloor, gatePath, refile, STRIDE, T, X, Y, HX, NO, COUNTERS, tix } from './world.js';
 import { bagsOn, bagAct, runningBags, followGate, tidy, makeBags, refitBags, tickBags, endBags, fetchBags, bagReport, easeOf, NO as LOWNO } from './baggage.js';
 import { makeDay, tick, refit, setCleaners, forecast, hallOn, DT } from './sim.js';
+import { actOutside, refitOutside, closeOutside, runningOutside, outsideOn, outlookOutside, cleanOutside, WHY as OUTWHY } from './parking.js';
 
 const copy = (o) => JSON.parse(JSON.stringify(o));
 export function newGame(ch, seed) {
@@ -26,7 +27,7 @@ export function running(S, lanes = S.lanes, cleaners = S.cleaners, flew = null, 
 export const gatesOpen = (S) => S.pieces.filter((p) => p.k === 'gate' && !p.shut && !(p.from > S.day)).length;
 
 // ---------- upgrades: offered once the game has come far enough, bought once, open from the next morning ----------
-export const unlocked = (S, k) => Object.entries(UPGRADES[k].at).every(([what, n]) => S[what] >= n);
+export const unlocked = (S, k) => Object.entries(UPGRADES[k].at).every(([what, n]) => S[what] >= n) && (!UPGRADES[k].after || !!S.ups[UPGRADES[k].after]);
 export const inSight = (S, k) => !UPGRADES[k].after || owned(S, UPGRADES[k].after); // one that builds on another is not talked about before that one is there
 export const owned = (S, k) => !!(S.ups[k] || S.pend[k]);
 
@@ -57,9 +58,10 @@ const DO = {
   up(S, { k }) { if (S[k] || S.pend[k]) return 'have'; if (!pay(S, N.price[k])) return 'money'; S.pend[k] = true; return null; },
   long(S, { old }) { if (S.L + S.pend.long + N.stepLong > N.maxLong) return 'limit'; if (!pay(S, longer(S, priced(old)))) return 'money'; S.pend.long += N.stepLong; return null; },
   wide(S) { if (S.w + S.pend.wide + 1 > N.maxWide) return 'limit'; if (!pay(S, wider(S))) return 'money'; S.pend.wide++; return null; },
+  park(S, a, G) { return actOutside(S, a, (n) => (n < 0 ? ((S.money -= n), true) : pay(S, n)), G.day ? G.day.out || true : false); }, // money back comes even to someone in debt,
   ads(S) { if (S.ads) return 'have'; if (!pay(S, N.price.ads)) return 'money'; S.ads = true; return null; },
 };
-export const WHY = { ...LOWNO, ...NO, money: 'Not enough money', gone: 'That is not there any more', evening: 'Gates can only move in the evening', one: 'Keep at least one gate', limit: 'That is the limit', locked: 'That comes later', have: 'You already have that' };
+export const WHY = { ...LOWNO, ...OUTWHY, ...NO, money: 'Not enough money', gone: 'That is not there any more', evening: 'Gates can only move in the evening', one: 'Keep at least one gate', limit: 'That is the limit', locked: 'That comes later', have: 'You already have that' };
 const find = (S, key) => S.pieces.find((p) => keyOf(p) === key);
 function pay(S, n) { if (S.money < n) return false; S.money -= n; return true; }
 
@@ -72,7 +74,7 @@ export function act(G, a) { // returns null, or why not
   const before = copy(design(G.S)), m = G.S.money, why = DO[a.a]({ ...G.S, ...copy(before) }, a, G); if (why) return why; // tried on a copy first: the day going on must not notice what was refused
   DO[a.a](G.S, a, G);
   sortPieces(G.S.pieces); if (!G.day) instant(G.S);
-  G.undo.push({ S: before, cost: m - G.S.money, at: G.day?.tick || 0, below: a.a === 'bag' }); // which floor it was on: Undo never changes something you can't see
+  G.undo.push({ S: before, cost: m - G.S.money, at: G.day?.tick || 0, below: a.a === 'bag', out: a.a === 'park' }); // which place it was done in: Undo never changes something you can't see
   if (G.undo.length > 60) G.undo.shift();
   G.S.spent += Math.max(0, m - G.S.money); G.acts.push({ ...copy(a), t: G.day?.tick || 0 }); after(G); return null;
 }
@@ -82,7 +84,7 @@ function instant(S) { // hall work and security upgrades happen while the doors 
     const half = S.w >> 1; S.w++; for (const p of S.pieces) if (KINDS[p.k].side === 'wall') p.rope = (p.rope || []).map((t) => T(X(t), Y(t) + 1)); else if (p.k === 'seats' && p.y >= half) p.y++; }
   if (pend.fast) S.fast = true; if (pend.scanner) S.scanner = true; for (const k in UPGRADES) if (pend[k]) S.ups[k] = copy(UPGRADES[k].start); S.pend = { long: 0, wide: 0, fast: false, scanner: false }; if (check(S)) settle(S);
 }
-function after(G) { if (G.day) { refit(G.S, G.day); if (G.day.low) refitBags(G.S, G.day.low); setCleaners(G.S, G.day); } }
+function after(G) { if (G.day) { refit(G.S, G.day); if (G.day.low) refitBags(G.S, G.day.low); if (G.day.out) refitOutside(G.S, G.day.out); setCleaners(G.S, G.day); } }
 function startDay(G) {
   const { S } = G; S.adsToday = S.ads; S.ads = false; S.phase = 'day'; G.undo = [];
   for (const p of S.pieces) if (p.from <= S.day) delete p.from; G.day = makeDay(S); if (bagsOn(S)) G.day.low = makeBags(S, G.day.flights);
@@ -105,11 +107,11 @@ export function bars(S, d) {
 }
 export const scoreOf = (e, c, p) => Math.round(1000 * (0.55 * (e + c + p) / 30 + 0.45 * Math.min(e, c, p) / 10));
 function evening(G) {
-  const { S, day: d } = G; if (d.low) endBags(S, d.low); const low = d.low && bagReport(S, d.low), l = d.log, b = bars(S, d), cost = running(S, l.lanes, l.cleaners, new Set(d.flights.map((f) => f.g)), d.hall ? l.tix : null, d.low ? d.low.log : null), fees = l.bags * N.tickets.fee, income = l.fares + l.food + l.shop + fees + (low ? low.money - low.lost : 0), profit = Math.round(income - cost.total);
+  const { S, day: d } = G; if (d.low) endBags(S, d.low); const low = d.low && bagReport(S, d.low), l = d.log, out = d.out ? closeOutside(S, d.out) : null, b = bars(S, d), cost = running(S, l.lanes, l.cleaners, new Set(d.flights.map((f) => f.g)), d.hall ? l.tix : null, d.low ? d.low.log : null), fees = l.bags * N.tickets.fee, income = l.fares + l.food + l.shop + fees + (low ? low.money - low.lost : 0), profit = Math.round(income - cost.total) + (out ? out.profit : 0); if (out) b.ease = clamp(b.ease - out.off, 0, 10);
   const worth = clamp((profit + (cost.loan || 0)) / N.profitTen * 10, 0, 10), deserved = 100 * clamp(0.5 * b.ease / 10 + 0.5 * b.comfort / 10, 0, 1), was = S.appeal;
   S.appeal = clamp(S.appeal + (deserved - S.appeal) * N.drift, 0, 100); S.money += profit; S.flown += l.flown; S.bags += l.bags;
   const r = { day: S.day, flown: l.flown, missed: l.missed, why: l.why, cause: Object.keys(l.why).sort((x, y) => l.why[y] - l.why[x])[0] || null, ease: b.ease, comfort: b.comfort, profitBar: worth, score: scoreOf(b.ease, b.comfort, worth),
-    money: { fares: l.fares, food: l.food, shop: l.shop, hall: -Math.round(cost.hall), places: -cost.places, staff: -cost.staff, loan: -cost.loan }, profit, was: was / 20, stars: S.appeal / 20, wait: b.wait, worst: +l.secWorst.toFixed(1), needs: b.needs, seat: b.seat, clean: b.clean, view: b.view, gates: gatesOpen(S), L: S.L, w: S.w, most: l.most, jam: l.jam, ads: S.adsToday, ...reasons(S, d, b) };
+    money: { fares: l.fares, food: l.food, shop: l.shop, hall: -Math.round(cost.hall), places: -cost.places, staff: -cost.staff, loan: -cost.loan }, profit, was: was / 20, stars: S.appeal / 20, wait: b.wait, worst: +l.secWorst.toFixed(1), needs: b.needs, seat: b.seat, clean: b.clean, view: b.view, gates: gatesOpen(S), L: S.L, w: S.w, most: l.most, jam: l.jam, ads: S.adsToday, ...reasons(S, d, b, out) }; if (out) { const { notes, ...rest } = out; r.out = rest; r.money.parking = out.income; r.money.outside = -(out.places + out.staff + out.fuel); }
   if (d.hall) { tix(S).days++; r.money.bags = fees; r.hall = { bags: l.bags, served: l.tixN, wait: l.tixWait / Math.max(1, l.tixN), worst: +l.tixWorst.toFixed(1) }; }
   if (low) { S.ups.baggage.days++; r.money.ontime = low.money; r.money.lostbags = -low.lost; r.low = { bags: low.bags, loaded: low.loaded, missed: low.missed, late: low.late }; }
   S.history.push(r); S.phase = 'report'; S.adsToday = false;
@@ -130,7 +132,7 @@ export function goals(S) {
   return out;
 }
 // One thing that helped, one that hurt, each with a place on the map and what to do about it.
-const CAUSE = { security: 'the security line', jam: 'jams in the hall', line: 'a slow café or shop line', walk: 'a long walk to a far gate', gate: 'the line at the gate', tickets: 'lines in the ticket hall' };
+const CAUSE = { parking: 'trouble outside, with parking', security: 'the security line', jam: 'jams in the hall', line: 'a slow café or shop line', walk: 'a long walk to a far gate', gate: 'the line at the gate', tickets: 'lines in the ticket hall' };
 export const causeText = (c) => CAUSE[c] || '';
 export const lineRoom = (S) => S.main.length < 12 || canGrow(S, 'main'); // can the security line still be longer? A short one always can: drawn again, if it ran into a corner
 function secFix(S, spilled) { // only what can still be done
@@ -148,10 +150,11 @@ export function hallFix(S, key, short) { // the same for the ticket hall
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 // The next day at security, as it looks now: how long people will wait, and what to do about it. Gates and upgrades that open in the morning count.
 export function outlook(S) { const s = S.phase === 'plan' ? S : { ...S, day: S.day + 1, phase: 'plan' }, f = forecast(s), line = f.peak > f.room && lineRoom(S) && (S.main.length < 6 || S.lanes >= N.maxLanes); if (f.hall) f.hall.fix = f.hall.level ? hallFix(s, f.hall.key, f.hall.short) : ''; return { ...f, line, fix: f.level ? secFix(s, f.peak > f.room) : '' }; }
-function reasons(S, d, b) {
+function reasons(S, d, b, out = null) {
   const l = d.log, bad = [], good = [], all = Math.max(1, l.flown + l.missed), at = (key) => { const q = d.w.byKey[key]; return q ? [q.x + (q.p ? KINDS[q.k].size / 2 : 0), Y(q.front)] : [4, 3]; };
   const add = (list, v, text, fix, [x, y], ref) => list.push({ v, text, fix, x, y, ref }), top = (o, pick) => Object.keys(o).filter(pick).sort((p, q) => o[q] - o[p] || (p < q ? -1 : 1))[0], w = l.why;
   if (d.low) { const q = bagReport(S, d.low); bad.push(...q.bad); good.push(...q.good); }
+  for (const q of out?.notes || []) (q.good ? good : bad).push({ v: q.v, text: q.text, fix: q.fix, x: q.x + (d.lo || 0), y: q.y, ref: null, out: q.ref });
   let jt = 0; for (let t = 0; t < d.jamAt.length; t++) if (d.jamAt[t] > d.jamAt[jt]) jt = t;
   const sec = (w.security || 0) * 3 + Math.max(0, b.wait - 8) * 2.4; if (sec > 6) add(bad, sec, `Security took ${Math.round(b.wait)} seconds on average`, secFix(S, l.spill.main > 60), [4, 3], 'main');
   if (d.hall) { // the slowest line in the ticket hall is the one that spilled most, or served most
@@ -210,12 +213,16 @@ function mend(S) { // a damaged save: staff that can't be, and lines that are mi
 const MEND = {
   tickets: (h) => ({ days: whole(h.days, 0, 1e6), desks: whole(h.desks, 1, N.desk.most), machines: whole(h.machines, 0, N.kiosk.most), drops: whole(h.drops, 0, N.drop.most), lines: Object.fromEntries(Object.keys(COUNTERS).map((k) => [k, Array.isArray(h.lines?.[k]) ? h.lines[k] : []])), ...(h.shut ? { shut: true } : {}) }),
   baggage: (h) => tidy(h),
+  parking: (h) => cleanOutside({ parking: h }).parking, shuttle: (h) => cleanOutside({ shuttle: h }).shuttle,
 };
 export const mended = Object.keys(MEND);
-const upsOf = (ups) => Object.fromEntries(mended.filter((k) => ups?.[k] && typeof ups[k] === 'object').map((k) => [k, MEND[k](ups[k])]));
+const upsOf = (ups) => Object.fromEntries(Object.keys(ups || {}).filter((k) => mended.includes(k) && ups[k] && typeof ups[k] === 'object').map((k) => [k, MEND[k](ups[k])]));
 export function unpack(save) {
   const o = { ...modern(save)[0] }; if (!o.base || o.base.v !== 3 || !CHALLENGES[o.base.ch] || !Number.isInteger(o.base.L) || !Number.isInteger(o.base.w) || !Array.isArray(o.base.pieces) || !Array.isArray(o.acts)) return null; o.base = mend(copy(o.base)); if (check(o.base) && !settle(o.base)) return null;
   const run = (acts, end) => { const G = open(copy(o.base)); for (const a of acts) { while (G.day && G.day.tick < a.t) step(G); act(G, a); } while (G.day && G.day.tick < end) step(G); return G; };
   try { return run(o.acts, Math.min(o.tick, 4000)); } catch { try { return run([], 0); } catch { return null; } }
+}
+export function outlookOut(S) { // tomorrow out front. About as much work as a day: call it once an evening and after a change, and keep the answer
+  if (!outsideOn(S)) return { level: 0, text: '', fix: '' }; const s = copy({ ...S, history: S.history.slice(-3) }); if (S.phase !== 'plan') { s.day++; instant(s); } s.phase = 'day'; s.adsToday = S.ads; const d = makeDay(s); return outlookOutside(s, d.out.who.map((p, i) => ({ at: p.at, dep: d.out.people[i].dep }))); // the times in the game's own list: people for the shuttle have moved theirs already
 }
 export { drawTo, linesOf, isFloor, DT };

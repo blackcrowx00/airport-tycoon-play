@@ -1,6 +1,7 @@
 // One day in the terminal, in fixed steps. Same terminal, seed and actions: same day. No DOM, no clock, no Math.random.
 import { N, UPGRADES } from './numbers.js';
 import { makeRng } from './rng.js';
+import { moreComing, joinDay, stepJoined } from './parking.js';
 import { dropBag } from './baggage.js';
 import { makeWorld, field, standing, nooks, walled, T, X, Y, HX, SIZE, STRIDE, ROWS, DEEP, KINDS, DOOR, LANES, FASTROW, COUNTERS, CHUTE, TW, XM, DY, tix, keyOf } from './world.js';
 
@@ -11,7 +12,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const hallOn = (S) => !!tix(S) && !tix(S).shut; // people with bags come only while the ticket hall is open
 export const wordOf = (S) => Math.min(1, N.tickets.word[0] + N.tickets.word[1] * tix(S).days); // how many know about it by now, 0 to 1
 const late = (S) => (tix(S) ? N.tickets.shift : 0); // how much later planes leave when there is a hall to walk through
-export const fillOf = (S, wave) => clamp((N.fillLow + (N.fillHigh - N.fillLow) * S.appeal / 100) * N.waves[wave].fill + (S.adsToday ? N.adsFill : 0) + (hallOn(S) ? N.tickets.fill * wordOf(S) : 0), 0, 1);
+export const fillOf = (S, wave) => clamp((N.fillLow + (N.fillHigh - N.fillLow) * S.appeal / 100) * N.waves[wave].fill + (S.adsToday ? N.adsFill : 0) + (hallOn(S) ? N.tickets.fill * wordOf(S) : 0) + moreComing(S), 0, 1);
 
 export const gapOf = (wave, gates) => N.waves[wave].gap * Math.min(1, N.spread / Math.max(1, gates - 1)); // seconds between one gate's plane and the next
 export const sooner = (gx) => Math.max(0, gx + 2 - HX - N.farFrom) / N.farPace;
@@ -39,7 +40,7 @@ export function makeDay(S, only = false) { // `only`: just who flies and when th
   d.end = Math.max(...N.waves.map((w) => w.at)) + 24 + late(S); if (d.flights.length) d.end = d.flights.at(-1).dep + 5;
   refit(S, d);
   for (const l of d.w.lines) if (l.k === 'bath') d.rt[l.key].dirt = l.p.dirt || 0;
-  setCleaners(S, d);
+  setCleaners(S, d); joinDay(S, d);
   return d;
 }
 // With a ticket hall: who needs a ticket, who has a bag to check, and how much earlier they come for it. Its own dice, so everything else about a person stays as it was.
@@ -231,6 +232,7 @@ function tally(d, p) { // needs, counted when someone leaves the building
   if (p.saw) d.log.sawN++;
 }
 export function causeOf(p) {
+  if (p.lOut > 12 && p.lOut > p.lSec) return 'parking';
   if (!p.air) return p.ticket || p.bag || p.lTix > p.lSec ? 'tickets' : 'security'; const o = { security: p.lSec, jam: p.lJam * 1.3, line: p.lLine, walk: Math.max(0, p.lWalk - 6), gate: p.lBoard, tickets: p.lTix }, top = Object.keys(o).reduce((a, b) => (o[b] > o[a] ? b : a));
   return o[top] >= 3 ? top : p.line?.startsWith('gate') ? 'gate' : p.line ? 'line' : 'walk'; // no long wait anywhere: name what they were doing
 }
@@ -257,7 +259,7 @@ function runCleaner(S, d, c) {
 
 // ---------- one step ----------
 export function tick(S, d) {
-  if (d.over) return; d.tick++; d.t = d.tick * DT; const t = d.t;
+  if (d.over) return; d.tick++; d.t = d.tick * DT; const t = d.t; if (d.out) stepJoined(S, d, t);
   while (d.next < d.people.length && d.people[d.next].at <= t) { const p = d.people[d.next++]; p.x = p.px = d.lo - 0.8; p.y = p.py = 4 + p.oy + (d.lo ? p.look % 2 : 0); p.tx = d.lo + 0.5; p.ty = p.y; decide(S, d, p); }
   d.crowd.fill(0); d.flow.fill(0); let inside = 0;
   for (let i = d.first || 0; i < d.next; i++) { const p = d.people[i]; if (p.st >= ABOARD) { if (i === (d.first || 0)) d.first = i + 1; continue; } inside++;

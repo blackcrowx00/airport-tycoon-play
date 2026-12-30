@@ -3,7 +3,7 @@ import { pack, unpack, modern } from './game.js';
 import { CHALLENGES } from './numbers.js';
 import { fresh, readIntro } from './intro.js';
 const KEY = 'airport-terminal-test-1';
-export const COUNTS = { starts: 'Challenges started', restarts: 'Tried again', won: 'Won', missed: 'Missed', days: 'Days played', builds: 'Things built', moves: 'Things moved', lines: 'Lines drawn', redraws: 'Lines redrawn', follows: 'Passengers followed', halls: 'Ticket halls built', bags: 'Bags checked', lows: 'Baggage levels built', loaded: 'Bags put on planes', leftBehind: 'Bags left behind', playOns: 'Played on after the end' };
+export const COUNTS = { starts: 'Challenges started', restarts: 'Tried again', won: 'Won', missed: 'Missed', days: 'Days played', builds: 'Things built', moves: 'Things moved', lines: 'Lines drawn', redraws: 'Lines redrawn', follows: 'Passengers followed', halls: 'Ticket halls built', bags: 'Bags checked', lows: 'Baggage levels built', loaded: 'Bags put on planes', leftBehind: 'Bags left behind', parks: 'Car parks built', parked: 'Cars parked', shuttles: 'Shuttles bought', rides: 'Shuttle rides', playOns: 'Played on after the end' };
 export const blank = () => ({ games: {}, best: {}, counts: Object.fromEntries(Object.keys(COUNTS).map((k) => [k, 0])), dates: [], tips: {}, moved: {}, offered: {}, intro: fresh(), sound: true });
 export function read(text) {
   const out = blank(); let o; try { o = JSON.parse(text); } catch { return out; } if (!o || typeof o !== 'object') return out;

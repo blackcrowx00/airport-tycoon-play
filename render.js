@@ -2,6 +2,7 @@
 import { P, toScreen, toWorld, axes, upright, setUpright } from './view.js';
 import { N } from './numbers.js';
 import { HX, KINDS, T, X, Y, LANES, FASTROW, DEEP, GATE, TW, DY, COUNTERS, CHUTE, tix, linesOf, layout, keyOf, ends } from './world.js';
+import { groundOutside, itemsOutside, signsOutside, outsideSeen } from './parking-view.js';
 import { WALK, LINE, SERVED, SIT, LOOK, ABOARD, GONE } from './sim.js';
 
 export const GOOD = '#0f766e', BAD = '#b93a0a', INK = '#22304a', FONT = 'OpenDyslexic, sans-serif';
@@ -45,12 +46,14 @@ const ICON = {
   kiosk: (x, y) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 6, y - 8, 12, 9, 2); g.fill(); g.fillRect(x - 1.5, y, 3, 6); g.fillRect(x - 5, y + 5, 10, 2.4); g.fillStyle = COLOR.kiosk; g.fillRect(x - 3.6, y - 5.6, 7.2, 4.2); },
   drop: (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(x - 2.6, y - 8, 5.2, 4); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 8, y - 4.5, 16, 11, 2); g.fill(); line(COLOR.drop, 1.6, [[x - 4, y - 4], [x - 4, y + 6]], 'butt'); line(COLOR.drop, 1.6, [[x + 4, y - 4], [x + 4, y + 6]], 'butt'); },
   tickets: (x, y) => ICON.desk(x, y),
+  parking: (x, y) => { line('#fff', 3, [[x - 3.4, y + 7.5], [x - 3.4, y - 7]]); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 3.4, y - 7); g.lineTo(x + 0.6, y - 7); g.arc(x + 0.6, y - 3, 4, -Math.PI / 2, Math.PI / 2); g.lineTo(x - 3.4, y + 1); g.stroke(); },
+  shuttle: (x, y) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 8, y - 6, 16, 11, 2.5); g.fill(); g.fillStyle = COLOR.shuttle; for (const a of [-6, -1.8, 2.4]) g.fillRect(x + a, y - 3.8, 3.4, 3.6); dot('#fff', x - 4.4, y + 5.4, 2.6); dot('#fff', x + 4.4, y + 5.4, 2.6); },
   baggage: (x, y) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 7, y - 4, 14, 9, 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.strokeRect(x - 3, y - 7, 6, 3); line('#fff', 2.2, [[x - 8, y + 8], [x + 8, y + 8]]); },
   main: (x, y) => { line('#fff', 2.6, [[x - 7, y + 6], [x - 7, y - 5], [x, y - 5], [x, y + 5], [x + 7, y + 5], [x + 7, y - 4]]); line('#fff', 2.6, [[x + 3.8, y - 2], [x + 7, y - 6], [x + 10, y - 2]]); },
   long: (x, y) => { line('#fff', 2.6, [[x - 7, y], [x + 7, y]]); line('#fff', 2.6, [[x + 3, y - 4], [x + 7, y], [x + 3, y + 4]]); line('#fff', 2.6, [[x - 7, y - 6], [x - 7, y + 6]]); },
   wide: (x, y) => { line('#fff', 2.6, [[x, y - 7], [x, y + 7]]); line('#fff', 2.6, [[x - 4, y - 3], [x, y - 7], [x + 4, y - 3]]); line('#fff', 2.6, [[x - 4, y + 3], [x, y + 7], [x + 4, y + 3]]); },
 };
-export const COLOR = { gate: '#3b5b92', window: '#2f7ea6', bath: '#2f6f94', cafe: '#a4511c', shop: '#8e3b7e', seats: '#22756f', long: '#4b5a75', wide: '#4b5a75', main: '#3e4c96', fast: '#8a5a00', tickets: '#1f6b45', baggage: '#7a4a12', desk: '#1f6b45', kiosk: '#5f4aa8', drop: '#8f4f12' };
+export const COLOR = { gate: '#3b5b92', window: '#2f7ea6', bath: '#2f6f94', cafe: '#a4511c', shop: '#8e3b7e', seats: '#22756f', long: '#4b5a75', wide: '#4b5a75', main: '#3e4c96', fast: '#8a5a00', tickets: '#1f6b45', baggage: '#7a4a12', parking: '#2b5aa0', shuttle: '#8a5a00', desk: '#1f6b45', kiosk: '#5f4aa8', drop: '#8f4f12' };
 const KIND_FLOOR = { cafe: '#f3c79a', shop: '#e6bfe0', bath: '#b9dcec' };
 function badge(k, x, y, r = 13) { dot('#fff', x, y, r + 2); dot(COLOR[k], x, y, r); g.save(); g.translate(x, y); g.scale(r / 13, r / 13); ICON[k](0, 0); g.restore(); }
 export function thumb(cv, k) { const S = 3; cv.width = 34 * S; cv.height = 34 * S; g = cv.getContext('2d'); g.setTransform(S, 0, 0, S, 0, 0); badge(k, 17, 17, 14); }
@@ -177,7 +180,7 @@ function planOf(S, lines) { const key = [S.L, S.w, S.main, S.fast, S.fastRope, .
 export function draw(ctx, v, s, W, H, dpr) {
   g = ctx; const { S, d } = s, t = s.t, calm = s.calm, fine = v.zoom > 0.42, z = v.zoom * dpr, items = [], k = s.alpha;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#b7d3c0'; g.fillRect(0, 0, W, H); g.setTransform(z, 0, 0, z, -v.camX * z, -v.camY * z);
-  ground(S, t, calm); floors(S);
+  ground(S, t, calm); const out = { S, o: d?.out, t, alpha: k, off: tix(S) ? -TW : 0, calm, live: s.lineKey === 'shuttle', warn: s.outWarn, floats: s.outFloats, person }; const yard = outsideSeen(v, W, H, out.off), near = yard.x0 < 0; if (near) groundOutside(g, out); floors(S);
   if (S.pend.long) { poly('rgba(255,255,255,.35)', flat(HX + S.L, 0, HX + S.L + S.pend.long, S.w), '#8a5a00', 3); } if (S.pend.wide) poly('rgba(255,255,255,.35)', flat(HX, S.w, HX + S.L, S.w + S.pend.wide), '#8a5a00', 3);
   const xs = [[0, 0], [W, 0], [0, H], [W, H]].map((q) => toWorld(v, ...q)[0]), x0 = Math.min(...xs) - 3, x1 = Math.max(...xs) + 3, seen = (a, b = a) => b > x0 && a < x1, shown = (p) => seen(p.x, p.x + 5); // in a long hall most things are off the screen: skip them
   const lines = linesOf(S), gates = S.pieces.filter((p) => p.k === 'gate'), plan = planOf(S, lines), left = (p) => plan.seats[keyOf(p)].map((q) => q >= 0);
@@ -209,6 +212,7 @@ export function draw(ctx, v, s, W, H, dpr) {
       items.push([deep(x, y) + (p.st === SIT ? 3 : 0), () => person(a, b, { look: p.look, t, moving: p.moving, face: dir >= 0 ? 1 : -1, sit: p.st === SIT, bag: fine && p.st !== SIT, big: p.bag, fine, z: p.st === SIT ? 4 : 0 })]); }
     for (const c of d.cleaners) { const x = c.px + (c.x - c.px) * k, y = c.py + (c.y - c.py) * k, [a, b] = P(x, y); items.push([deep(x, y), () => person(a, b, { look: c.n * 5 + 2, t, moving: c.moving, face: c.hx * axes.x[0] + c.hy * axes.y[0] >= 0 ? 1 : -1, bag: false, vest: true, fine: true })]); }
   }
+  if (near) itemsOutside(g, out, items, yard, v.zoom);
   items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
   for (const [, a, i] of fly) if (a.up) plane(a.x, a.y, a.turn, a.up, TAILS[i % 7]);
   if (s.box) { const [x0, y0, x1, y1] = s.box; poly(null, flat(x0, y0, x1, y1), '#e4572e', 4); }
@@ -228,6 +232,7 @@ export function draw(ctx, v, s, W, H, dpr) {
     const e = l.rope.at(-1), [a, b] = toScreen(v, X(e) + 0.5, Y(e) + 0.5), big = s.lineKey === l.key; if (l.k === 'gate' && l.p.shut) continue;
     if (big) { const q = 17 + (calm ? 3 : Math.sin(t * 4) * 4); g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); g.arc(a, b, q, 0, 7); g.stroke(); g.strokeStyle = '#d9480f'; g.lineWidth = 4.5; g.stroke(); } else if (s.knobs === 'all' && v.zoom > 0.4) { dot('#fff', a, b, 7); dot(COLOR[l.k], a, b, 5); }
   }
+  if (near) signsOutside(g, v, out, W, H, s.top || 0, H);
   for (const m of s.marks) { const [a, b] = toScreen(v, m.x + 0.5, m.y + 0.5, 20); symbol(a, b, m.good, 12); }
   const put = []; // signs never cover each other: the less urgent one moves down
   for (const a of s.alerts) { let [x, y] = toScreen(v, a.x, a.y, 22); a.sx = x; a.sy = y - 12; if (x < -20 || x > W + 20 || y < 0 || y > H) continue; y = Math.max(y, s.top); const bob = calm ? 0 : Math.sin(t * 4 + a.x) * 2; g.font = `14px ${FONT}`; const w = g.measureText(a.text).width + 40; a.w = w; const X0 = Math.max(4, Math.min(W - w - 4, x - w / 2)); a.sx = X0 + w / 2; for (const q of put.sort((m, n) => m.y - n.y)) if (X0 < q.x + q.w + 4 && q.x < X0 + w + 4 && Math.abs(y - q.y) < 34) y = q.y + 34; put.push({ x: X0, y, w }); a.sy = y - 12; g.fillStyle = a.mild ? '#ffe08a' : '#fff'; g.strokeStyle = a.mild ? INK : BAD; g.lineWidth = 2.5; g.beginPath(); g.roundRect(X0, y - 26 + bob, w, 28, 9); g.fill(); g.stroke(); symbol(X0 + 16, y - 12 + bob, false, 8, a.mild && '#8a5a00'); g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(a.text, X0 + 31, y - 11 + bob); }

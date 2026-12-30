@@ -62,6 +62,33 @@ export const UPGRADES = {
   tickets: { name: 'Ticket hall', at: { flown: 500 }, price: 1000, day: 40, start: { days: 0, desks: 2, machines: 0, drops: 0, lines: { desk: [], kiosk: [], drop: [] } } },
 };
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+// Parking and shuttles: every number for web/parking.js. Seconds are game seconds, money is dollars, distances are tiles.
+export const PARK = {
+  // What it takes to be offered each one, what it costs, what a day costs, and how it looks when new. `after`: this one comes first.
+  ups: {
+    parking: { name: 'Car park', at: { flown: 900 }, price: 500, day: 20, start: { days: 0, trust: 0.7, price: 6, rows: 1, gates: 1, kerb: 2, quick: false, over: [] } },
+    shuttle: { name: 'Shuttles', at: { flown: 1800 }, after: 'parking', price: 700, day: 20, start: { days: 0, trust: 0.7, price: 3, rows: 2, buses: 1, every: 15, line: [], over: [] } },
+  },
+  buy: { rows: 250, gates: 200, kerb: 150, frows: 250, buses: 300 }, back: 0.5,
+  daily: { rows: 35, gates: 25, kerb: 0, frows: 12, buses: 45 }, trip: 2, // each round a bus drives costs `trip`
+  most: { price: 15, rows: 4, gates: 2, kerb: 5, fprice: 10, frows: 4, buses: 4 }, least: { price: 0, rows: 1, gates: 1, kerb: 2, fprice: 0, frows: 1, buses: 1 },
+  every: [8, 15, 25, 40], // a bus leaves at least this often while someone is on it
+  // Who drives. `own`: the share of the usual people who drive once there is a car park, and `stick` the part of them who still do when trust is gone. `more`: how much fuller planes are thanks to it, at best. `word`: how many know about it on the first day, and how many more each day after.
+  own: 0.42, stick: 0.35, more: { parking: 0.05, shuttle: 0.15 }, word: [0.7, 0.15],
+  crowded: [0.03, 0.08], // the share of people who miss planes, for any reason, over the last two days: from the first on fewer extra people come, and from the second on none
+  purse: [3, 14], bother: [0.5, 0.55], distrust: 4, ride: 0.4, // the most a driver pays to park by the door. A shuttle ride costs them trouble too: the first number, and the second for each dollar they have above the least. Up to `distrust` more once it has let people down. `ride`: of those who find it too dear, the part who take the town bus. The rest are dropped off by the door
+  quickMore: 3, // what the short-stay row costs on top
+  stay: [55, 125], night: [0.12, 0.38], nightFar: 0.5, // how long a car stays. Some stay for the night, and more do when parking is a bargain
+  party: [0.55, 0.9], // one person in the car below the first, two below the second, else three
+  plan: { near: 19, far: 36, kerb: 10 }, before: 60, // how long people think it takes from the road to the door. The day outside starts this long before the doors open
+  // Driving
+  road: 9, lot: 6.5, gap: 2, pay: 2.2, drop: 5, dropMore: 0.8, search: 0.6, blocked: 1.2, town: [30, 46], // `search`: how much slower people drive in a full car park. `town`: no space, so they park in town and walk
+  pace: [1.9, 2.7], linePace: 2.4,
+  bus: { seats: 12, speed: 6, gap: 3.9, on: 0.42, off: 0.28, crowd: 3.2 }, // `crowd`: getting on is this many times slower with people outside the line
+  soon: [6, 20], // the bus leaves people time to spare: they come this much earlier than they would by themselves, so they reach security more spread out and have time to eat and shop
+  late: 10, drift: 0.5, // seconds after their plan that people forgive, and how far trust moves each evening
+  lift: 1.4, liftAt: 0.25, offFor: 3, offEase: 3, // Ease: a smooth day out front adds up to `lift` (all of it when `liftAt` of the people who fly parked with you and got in on time), and being late takes this much off for each second (past what people forgive, over everyone who flies), at most `offEase`
+};
 // The baggage level below the terminal. The rules are in baggage.js. Tiles are the hall's tiles, seen from below; seconds are game seconds.
 export const BAGGAGE = {
   upgrade: { name: 'Baggage level', at: { bags: 150 }, after: 'tickets', /* shown once that one is there */ price: 600, day: 30, /* it opens when the player says so: until then an outside crew carries the bags, for nothing */ start: { days: 0, machines: 1, handlers: 1, carts: 1, fast: false, edges: [], racks: [], shut: true } },
@@ -81,4 +108,5 @@ export const BAGGAGE = {
   // The bags a day will probably bring, when nobody hands in real ones: for the test page, the bots and the forecast. The shares are the ticket hall's.
   pretend: { shift: 36, fill: 0.1, bags: 0.45, big: 0.2, lead: [12, 34], walk: 5, counter: [3, 15] },
 };
-UPGRADES.baggage = BAGGAGE.upgrade;
+// In the order they are offered.
+UPGRADES.parking = PARK.ups.parking; UPGRADES.baggage = BAGGAGE.upgrade; UPGRADES.shuttle = PARK.ups.shuttle;
