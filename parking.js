@@ -27,6 +27,7 @@ const footing = (n) => { const s = slotAt(false, n); return -s.x + Math.abs(s.y 
 const NEAR_ORDER = Array.from({ length: K.most.rows * NEAR.row }, (_, n) => n).sort((a, b) => footing(a) - footing(b) || a - b), FAR_ORDER = [...Array.from({ length: STOP.w }, (_, n) => FAR.front + STOP.w - 1 - n), ...Array.from({ length: K.most.frows * FAR.row }, (_, n) => n)];
 const underLine = (S, n) => n >= FAR.front && (bus(S).line || []).some((t) => t < STOP.w * 2 && t % STOP.w === n - FAR.front); // a line across a space closes it
 const real = (S, far, n) => (far ? !!bus(S) && (n >= FAR.front ? n < FAR.front + STOP.w : n < bus(S).rows * FAR.row) : !!lot(S) && n >= 0 && n < lot(S).rows * NEAR.row);
+export const stays = (S, far) => ((far ? bus(S) : lot(S))?.over || []).filter(([n]) => real(S, far, n)); // the cars that stay the night, in rows that are there
 export function spaces(S, far) { return (far ? FAR_ORDER : NEAR_ORDER).filter((n) => real(S, far, n) && !(far && underLine(S, n))); }
 
 // ---------- the player's side: prices, buying, drawing ----------
@@ -289,9 +290,9 @@ export function outlookOutside(S, list) {
 // ---------- the buttons, as plain facts, so that any page can show them ----------
 export function cardOutside(S, k, o = null) {
   const step = (id, label, small, show = (v) => v, unit = '') => { const n = amount(S, id), cost = K.buy[id], more = n < K.most[id] ? { a: 'park', k: id, n: n + 1 } : null, less = n > K.least[id] ? { a: 'park', k: id, n: n - 1 } : null; return { id, label, small, value: String(show(n)) + unit, more, less, cost: cost || 0 }; }, plus = (id) => { const d = K.daily[id]; return `$${K.buy[id]}${d ? `, $${d} a day` : ''}`; };
-  if (k === 'parking') { const u = lot(S); if (!u) return null; const all = spaces(S, false).length, used = o ? Object.keys(o.near).length : u.over.length;
+  if (k === 'parking') { const u = lot(S); if (!u) return null; const all = spaces(S, false).length, used = o ? Object.keys(o.near).length : stays(S, false).length;
     return { title: 'Car park', load: { text: `${Math.min(used, all)} of ${all} spaces taken`, k: used / all }, rows: [step('price', 'Price to park', u.price < 5 ? 'Cheap: fills early' : u.price < 9 ? 'Fair' : 'Dear: more drop-offs', (v) => (v ? `$${v}` : 'Free')), step('rows', 'Rows of 20', plus('rows')), step('gates', 'Pay gates', plus('gates')), step('kerb', 'Drop-off places', plus('kerb'))], toggles: [{ id: 'quick', text: u.quick ? 'Open the near row to all' : `Near row: short stays, +$${K.quickMore}`, act: { a: 'park', k: 'quick' }, on: u.quick }, { id: 'shut', text: u.shut === 'soon' ? 'Stay open tomorrow' : u.shut ? 'Open the car park' : 'Close the car park', act: { a: 'park', k: 'shut' }, on: !!u.shut }] }; }
-  const u = bus(S); if (!u) return null; const all = spaces(S, true).length, used = o ? Object.keys(o.far).length : u.over.length, i = K.every.indexOf(u.every);
+  const u = bus(S); if (!u) return null; const all = spaces(S, true).length, used = o ? Object.keys(o.far).length : stays(S, true).length, i = K.every.indexOf(u.every);
   return { title: 'Shuttles', load: { text: `${Math.min(used, all)} of ${all} far spaces taken`, k: used / all }, rows: [step('fprice', 'Far lot price', 'Bus ride included', (v) => (v ? `$${v}` : 'Free')), step('buses', 'Buses', plus('buses')), { id: 'every', label: 'A bus every', small: `$${K.trip} a round`, value: `${u.every} s`, more: i < K.every.length - 1 ? { a: 'park', k: 'every', n: K.every[i + 1] } : null, less: i > 0 ? { a: 'park', k: 'every', n: K.every[i - 1] } : null, cost: 0 }, step('frows', 'Rows of 18', plus('frows'))], line: `Holds ${lineHolds(S)} people`, toggles: [{ id: 'fshut', text: u.shut === 'soon' ? 'Stay open tomorrow' : u.shut ? 'Open the far lot' : 'Close the far lot', act: { a: 'park', k: 'fshut' }, on: !!u.shut }] };
 }
 

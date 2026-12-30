@@ -20,13 +20,15 @@ const SAY = {
   miss: ['There it goes. Goodbye, plane.'],
 };
 // Told once, when a new upgrade can be bought: a card or two, each with a title, a few lines (an icon and its words), and a last word.
+// Told on the first morning in an airport somebody else left behind: what there is, and how to find out what is wrong. After that, each place explains itself with one card, on the first visit.
+export const HANDOVER = { title: 'You take over today', lead: 'The last manager left the keys and no notes. Everything is here, and nothing is set up right.', rows: [['main', 'Inside: security, the ticket hall and the hall. Two gates are closed.'], ['parking', 'Outside: the car park and the shuttles.'], ['baggage', 'Below: the belts that take the bags to the planes.']], last: 'You can\'t mend it all today. Every evening a list shows what is in order.' };
 export const CARDS = {
   parking: { first: (n) => `Fly ${n} people`, unit: 'Flown', so: 'people flown', start: 'It starts with 20 spaces and', news: 'You can build a car park now.', pages: [
-    { title: 'A car park', lead: 'So far, everyone got to the door by themselves. With a car park more people come, and many of them drive.', rows: [['parking', 'They pay to park, then walk in. You set the price.'], ['main', 'Cheap fills up early. Dear sends cars to the drop-off by the door.'], ['gate', 'No space, or a jam, and people miss their planes.']] },
+    { title: 'A car park', lead: 'So far, everyone got to the door by themselves. With a car park more people come, and many of them drive.', there: 'Many people drive here, and pay to park. Tap Inside to go back.', rows: [['parking', 'They pay to park, then walk in. You set the price.'], ['main', 'Cheap fills up early. Dear sends cars to the drop-off by the door.'], ['gate', 'No space, or a jam, and people miss their planes.']] },
     { title: 'Outside', lead: 'The car park has its own place on the map. Tap Outside to go there and Inside to come back.', rows: [['parking', 'Add rows, pay gates and drop-off places there.'], ['long', 'One clock runs everywhere. So does Pause.'], ['bath', 'A yellow or red button means trouble in that place.']], last: 'You can win without it. It costs money every day.' },
   ] },
   shuttle: { first: (n) => `Fly ${n} people`, unit: 'Flown', so: 'people flown', start: 'One bus and 36 far spaces', news: 'You can build a far lot with shuttles now.', pages: [
-    { title: 'Shuttles', lead: 'A cheap car park farther away, and buses that bring people to the door. Many more people can come.', rows: [['shuttle', 'Buy buses, and choose how often one leaves.'], ['main', 'Draw the waiting line at the stop, so getting on is quick.'], ['parking', 'You set its price, too. It can be free.']] },
+    { title: 'Shuttles', lead: 'A cheap car park farther away, and buses that bring people to the door. Many more people can come.', there: 'A cheap car park farther away, and buses that bring people to the door.', rows: [['shuttle', 'Buy buses, and choose how often one leaves.'], ['main', 'Draw the waiting line at the stop, so getting on is quick.'], ['parking', 'You set its price, too. It can be free.']] },
     { title: 'Twelve at a time', lead: 'A full bus drops 12 people at your door at once.', rows: [['main', 'Watch security: is its line long enough?'], ['shuttle', 'Too few buses make people late.'], ['cafe', 'People from the far lot come early, with time to eat and shop.']], last: 'Every round costs money, even with an empty bus.' },
   ] },
   lounge: { first: (n) => `Fly ${n} people`, unit: 'Flown', so: 'people flown', news: 'You can build a lounge now.', pages: [
@@ -37,7 +39,7 @@ export const CARDS = {
     { title: 'Two floors, one clock', lead: 'The day goes on upstairs while you are below. Pause works on both floors.', rows: [['long', 'Belts bring the bags to their gates. Handlers load the planes'], ['baggage', 'Carts take odd bags, and bags for gates with no belt'], ['bath', 'A sign tells you when the other floor needs you']], last: 'It stays closed until you open it. Until then an outside crew carries the bags.' },
   ] },
   tickets: { first: (n) => `Fly ${n} people`, unit: 'Flown', so: 'people flown', start: 'It starts with 2 desks and', news: 'You can build a ticket hall now.', pages: [
-    { title: 'A ticket hall', lead: 'So far, everyone came with a ticket and one small bag. A ticket hall lets in people who need more.', rows: [['desk', 'Desks help everyone, but slowly.'], ['kiosk', 'Machines are quick. They only give tickets.'], ['drop', 'The bag drop is quick. It only takes bags.']] },
+    { title: 'A ticket hall', lead: 'So far, everyone came with a ticket and one small bag. A ticket hall lets in people who need more.', there: 'Half of your passengers need a ticket or check a bag first. Slow lines here make them miss their planes.', rows: [['desk', 'Desks help everyone, but slowly.'], ['kiosk', 'Machines are quick. They only give tickets.'], ['drop', 'The bag drop is quick. It only takes bags.']] },
     { title: 'Run it well', lead: 'It means more people, and money for every bag. A few come at first, more each day.', rows: [['main', 'Each kind has its own line. You draw it.'], ['gate', 'Slow lines here make people miss planes.']], last: 'You can win without it. It needs money to buy and people to staff it.' },
   ] },
 };

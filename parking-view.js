@@ -2,7 +2,7 @@
 // Three parts, so render.js can weave them in: groundOutside (flat, first), itemsOutside (adds [depth, draw] pairs to the list that gets sorted) and signsOutside (last, always the same size on the screen).
 import { P, axes, toScreen, toWorld } from './view.js';
 import { PARK as K } from './numbers.js';
-import { NEAR, FAR, STOP, WEST, ROAD_Y, IN_Y, OUT_Y, PATH_Y, KERB_X, SOUTH, GATE_X, GATE_Y, kerbY, slotAt, spaces, stopXY, onLoop, lineHolds, lot, bus, closed, CAR, YARD } from './parking.js';
+import { NEAR, FAR, STOP, WEST, ROAD_Y, IN_Y, OUT_Y, PATH_Y, KERB_X, SOUTH, GATE_X, GATE_Y, kerbY, slotAt, spaces, stays, stopXY, onLoop, lineHolds, lot, bus, closed, CAR, YARD } from './parking.js';
 
 let g, ox = 0;
 const FONT = 'OpenDyslexic, sans-serif', INK = '#22304a', BAD = '#b93a0a', GOOD = '#0f766e', PARKC = '#2b5aa0', BUSC = '#8a5a00', TAR = '#bcc3cb', LINEC = 'rgba(255,255,255,.85)';
@@ -75,7 +75,7 @@ export function itemsOutside(ctx, s, items, seen, zoom = 1) {
     for (const c of o.cars) { if (c.st === YARD) continue; const x = c.px + (c.x - c.px) * k, y = c.py + (c.y - c.py) * k; if (there(x, y)) add(deep(x, y) + 0.4, () => car(x, y, c.hx, c.hy, c.look, fine)); }
     for (const q of o.buses) { const [x, y] = onLoop(q.s); if (there(x, y)) add(deep(x, y) + 0.8, () => coach(q, k, fine)); }
     const man = s.person || walker; for (const p of [...o.people, ...o.home]) { if (p.car === undefined) continue; if (p.st !== undefined && (p.st < CAR + 1 || p.st > 4)) continue; const x = p.px + (p.x - p.px) * k, y = p.py + (p.y - p.py) * k; if (!there(x, y)) continue; const [a, c] = Q(x, y); add(deep(x, y), () => man(a, c, { look: p.look, t: s.t, moving: p.moving, face: p.hx * axes.x[0] + p.hy * axes.y[0] >= 0 ? 1 : -1, bag: fine, fine })); }
-  } else for (const far of [false, true]) for (const [n] of (far ? b : u)?.over || []) { const q = slotAt(far, n); if (there(q.x, q.y)) add(deep(q.x, q.y) + 0.4, () => car(q.x, q.y, q.hx, q.hy, n * 7 + 3, fine)); } // the evening: the cars that stay the night
+  } else for (const far of [false, true]) for (const [n] of stays(S, far)) { const q = slotAt(far, n); if (there(q.x, q.y)) add(deep(q.x, q.y) + 0.4, () => car(q.x, q.y, q.hx, q.hy, n * 7 + 3, fine)); } // the evening: the cars that stay the night
 }
 function pill(text, x, y, fill, ink = '#fff') { g.font = `14px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(text).width + 16; g.fillStyle = fill; g.beginPath(); g.roundRect(x - w / 2, y - 24, w, 24, 8); g.fill(); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = ink; g.fillText(text, x, y - 11); return w; }
 // `v` is the view, with its own offset already in `off`. Call with the transform set to plain screen points. Signs never cover each other.

@@ -76,6 +76,22 @@ export const CHALLENGES = {
     at: { tickets: { flown: 300 }, parking: { flown: 1100 }, baggage: { bags: 350 }, lounge: { flown: 1900 }, shuttle: { flown: 2700 } }, airline: 'Marigold Air', tail: '#f39a1e',
     goal: { gates: 10, stars: 2.8, flown: 4700 }, path: [[1, 3], [4, 5], [12, 10]], fit: { bath: 1.5, cafe: 2.6, shop: 3.4, window: 5, seats: 2.5 }, // for the advice in the evening about what comes first. `path`: day and gates. `fit`: how many gates share one of these
   },
+  // A big old airport with everything there and everything set up wrongly. `given`: how it is on the first morning, on top of `pieces`. Lines and belts are lists of [x, y]; the belts go from corner to corner, in tiles of the floor below. `litter`: how dirty the floor is, 0 to 1. The upgrades say only what differs from new.
+  muddle: {
+    name: 'Grand Muddle', kind: 'Rescue', after: 'pebble', days: 10, seed: 41, L: 50, w: 4, money: 2000, appeal: 34, loan: 1200,
+    pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['gate', 28], ['gate', 33], ['gate', 38], ['gate', 43], ['gate', 48, 0, { shut: true }], ['gate', 53, 0, { shut: true }], ['bath', 40, 0, { dirt: 0.6 }], ['cafe', 14], ['cafe', 46], ['shop', 30], ['seats', 11, 1], ['seats', 11, 2]],
+    given: {
+      lanes: 2, cleaners: 0, fast: true, main: [[4, 1], [4, 0]], litter: 0.5, flown: 0, bags: 0,
+      ups: {
+        tickets: { days: 9, desks: 1, machines: 3, drops: 0 },
+        baggage: { days: 9, machines: 2, handlers: 2, carts: 1, shut: false, belts: [[[8, 1], [9, 1], [9, 4], [52, 4], [52, 2], [10, 2], [10, -1]], [[14, 2], [14, 0], [15, 0], [15, -1]], [[20, 2], [20, -1]], [[24, 2], [24, 0], [25, 0], [25, -1]], [[30, 2], [30, -1]]] },
+        parking: { days: 9, trust: 0.3, price: 15, rows: 2 }, shuttle: { days: 9, trust: 0.5, price: 3, rows: 3, buses: 1, every: 40 },
+      },
+    },
+    story: 'Old Brambleport Airport was the pride of the coast. Then nobody looked after it. It has everything a big airport needs, and all of it is set up wrong. Find out what, and put it right.',
+    at: { lounge: { flown: 2400 } }, // the other upgrades are here already. A lounge is offered around day 6 or 7, when the worst is mended
+    goal: { gates: 10, stars: 2.7, earn: 1500 }, fit: { bath: 2, cafe: 3, shop: 3.4, window: 5 }, // for the list of what is in order: how many gates share one of these
+  },
 };
 // Upgrades that open during a game. `at`: what it takes to be offered one. `start`: how it looks when it is new. They live in `S.ups`, and in `S.pend` until the morning.
 export const UPGRADES = {
