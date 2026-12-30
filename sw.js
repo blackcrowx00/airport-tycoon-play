@@ -3,29 +3,29 @@
 // A version is stored whole and checked file by file, or not at all. A new one waits until no page has the game open, or
 // until the player asks for it on the start screen, so two versions never mix. Saves live elsewhere and are never touched.
 // <list>
-const VERSION = 'f95fcabdc22c19ee';
+const VERSION = '507c78eec3236546';
 const FILES = {
   'fonts/OpenDyslexic-OFL.txt': '797cb441b593b332',
   'fonts/opendyslexic-latin-400-normal.woff2': 'f007004af3cda5d8',
-  'game.js': '485c9bc752963d2b',
+  'game.js': 'cc467942beddd6b5',
   'icons/icon-180.png': '4cd429ec2218f056',
   'icons/icon-192.png': '6434f85b005073aa',
   'icons/icon-512.png': '62790b2566bdab3d',
   'icons/maskable-512.png': 'ee84e0ee2a1ee10d',
-  'index.html': '32b404680bcbb2ca',
+  'index.html': '3119cb7c5fca21fc',
   'intro.js': '72046e61ce47fd09',
-  'main.js': '323c79b33313610b',
+  'main.js': '00a55f44e5222b7c',
   'manifest.webmanifest': 'da37f44d704cdf14',
-  'numbers.js': '54fcd2a9fb34569c',
+  'numbers.js': 'e45ae69c119ca887',
   'offline.js': '681e73a34fd1ef56',
-  'render.js': 'd5b3f73bf5b93a83',
+  'render.js': 'bb430bbf1acd24b1',
   'rng.js': '4e77c1e2cc3844c8',
-  'saves.js': 'd898dd35fa42e39a',
-  'sim.js': '055c849fcaf6dd43',
+  'saves.js': '12194cce51eaba44',
+  'sim.js': '67246366e963c6d8',
   'sound.js': '55886c20d30603e7',
   'view.js': 'b79f28987d531c55',
-  'words.js': '7877dc7e11b64272',
-  'world.js': 'f7bc7af83120ba59',
+  'words.js': 'b2a68f959278ef0b',
+  'world.js': '90946087e98b736f',
 };
 // </list>
 const HERE = self.registration.scope, MINE = `airport-terminal ${new URL(HERE).pathname} `, CACHE = MINE + VERSION; // the folder is in the name: other games may share the address

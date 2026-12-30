@@ -3,13 +3,14 @@ import { pack, unpack, modern } from './game.js';
 import { CHALLENGES } from './numbers.js';
 import { fresh, readIntro } from './intro.js';
 const KEY = 'airport-terminal-test-1';
-export const COUNTS = { starts: 'Challenges started', restarts: 'Tried again', won: 'Won', missed: 'Missed', days: 'Days played', builds: 'Things built', moves: 'Things moved', lines: 'Lines drawn', redraws: 'Lines redrawn', follows: 'Passengers followed', playOns: 'Played on after the end' };
-export const blank = () => ({ games: {}, best: {}, counts: Object.fromEntries(Object.keys(COUNTS).map((k) => [k, 0])), dates: [], tips: {}, moved: {}, intro: fresh(), sound: true });
+export const COUNTS = { starts: 'Challenges started', restarts: 'Tried again', won: 'Won', missed: 'Missed', days: 'Days played', builds: 'Things built', moves: 'Things moved', lines: 'Lines drawn', redraws: 'Lines redrawn', follows: 'Passengers followed', halls: 'Ticket halls built', bags: 'Bags checked', playOns: 'Played on after the end' };
+export const blank = () => ({ games: {}, best: {}, counts: Object.fromEntries(Object.keys(COUNTS).map((k) => [k, 0])), dates: [], tips: {}, moved: {}, offered: {}, intro: fresh(), sound: true });
 export function read(text) {
   const out = blank(); let o; try { o = JSON.parse(text); } catch { return out; } if (!o || typeof o !== 'object') return out;
   for (const k in out.counts) if (Number.isFinite(o.counts?.[k])) out.counts[k] = o.counts[k];
   if (Array.isArray(o.dates)) out.dates = o.dates.filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)).slice(-60); if (o.tips && typeof o.tips === 'object') out.tips = { ...o.tips }; out.sound = o.sound !== false; for (const k of [...Object.keys(CHALLENGES), 'practice']) { let was = 3, lines = 0; try { [, was, lines] = modern(o.games?.[k]); } catch { /* a broken save has no news */ } const n = lines || o.moved?.[k] === 1 ? 1 : (was < 3 && k !== 'practice') || o.moved?.[k] ? 2 : 0; if (n) out.moved[k] = n; } // news to be told once: 1 is about gate lines and longer halls, 2 about longer halls only
   for (const ch in CHALLENGES) { const b = o.best?.[ch]; if (b && Number.isFinite(b.score)) out.best[ch] = { score: b.score, won: !!b.won, day: b.day | 0 }; let G = null; try { G = unpack(o.games?.[ch]); } catch { /* a broken save is no save */ } if (G && G.S.ch === ch) out.games[ch] = G; }
+  for (const ch in CHALLENGES) if (o.offered?.[ch] && typeof o.offered[ch] === 'object') out.offered[ch] = { ...o.offered[ch] };
   out.intro = readIntro(o.intro, out.counts.starts > 0 || Object.keys(out.games).length > 0);
   if (out.intro.on) { let G = null; const { slot } = out.intro; if (slot === 'practice') { try { G = unpack(o.games?.practice); } catch { /* start it again */ } if (G && G.S.ch === 'pebble') out.games.practice = G; } if (!out.games[slot]) out.intro.on = false; }
   return out;

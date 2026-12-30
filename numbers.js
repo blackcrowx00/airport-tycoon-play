@@ -17,6 +17,11 @@ export const N = {
   hurry: 0.25, hurryFrom: 0.4, swamp: 1.55, // security: staff work this much faster once the line is full, from this full on. With people outside the line it gets slower, up to this much
   slowDay: 0.95, // the forecast calls security fine only if it also copes when the staff are this much slower
   giveUp: 0.08, mob: 1, // chance each second, for someone standing outside a full cafe or shop line
+  // The ticket hall. `shift`: with a hall, planes leave this much later, so there is time for it. `lead`: people with something to do here come this much earlier than the others. `walk`: from its door to security.
+  // Who comes: `bags` have a bag to check, `odd` of those have a bag only a person at a desk can take, `ticket` still need a ticket (of the people with, and without, a bag). `fill`: how much fuller planes are, because people with bags can fly from here now. Word gets around: `word` is how much of all this comes on the hall's first day, and how much more on each day after. `light`: without the bag they walk this much quicker.
+  tickets: { shift: 36, lead: [12, 34], walk: 5, bags: 0.45, odd: 0.2, ticket: [0.55, 0.2], fill: 0.1, word: [0.4, 0.2], fee: 4, slowCost: 0.15, light: 1.12, ok: 16, limit: 32 },
+  desk: { time: 7, most: 5 }, kiosk: { time: 5, most: 6 }, drop: { time: 2.8, most: 3 }, // seconds for each person, and how many fit
+  belt: 1.6, // tiles a second
   soon: 60, // how far ahead the warning during the day looks
   secOk: 15, secLimit: 28, // the longest wait at security, in seconds: fine below the first, and from the second on people miss planes
   // Needs run 0 to 1. Above `want` a person looks for a place.
@@ -27,9 +32,9 @@ export const N = {
   litterWalk: 0.011, litterFood: 0.1, litterDrop: 0.34, bathUse: 0.035, bathShut: 1, night: 0.45, sweep: 0.9, scrub: 4.5, cleanerPace: 2.4,
   // Money
   fare: 6, hallDay: 1.8, start: { cleaners: 0, lanes: 2 },
-  price: { gate: 450, window: 250, bath: 200, cafe: 300, shop: 300, seats: 60, floor: 15, wide: 10, fast: 500, scanner: 750, ads: 150 },
+  price: { kiosk: 120, gate: 450, window: 250, bath: 200, cafe: 300, shop: 300, seats: 60, floor: 15, wide: 10, fast: 500, scanner: 750, ads: 150 },
   priceBefore: { gate: 600, floor: 30 }, // what these cost before 2026-12-30: a day saved back then is played again at the prices of that day
-  day: { gate: 45, window: 5, bath: 10, cafe: 60, shop: 60, seats: 0, fast: 45, scanner: 20, lane: 90, cleaner: 60 },
+  day: { desk: 65, kiosk: 8, drop: 45, gate: 45, window: 5, bath: 10, cafe: 60, shop: 60, seats: 0, fast: 45, scanner: 20, lane: 90, cleaner: 60 },
   back: 0.5, adsFill: 0.2,
   maxLong: 60, maxWide: 6, stepLong: 5, maxLanes: 5, maxCleaners: 4,
   // Stars and score
@@ -51,5 +56,9 @@ export const CHALLENGES = {
     story: 'Too many gates, one bathroom, nothing to eat and a loan to repay. Save it.',
     goal: { stars: 3, profitDays: [3, 4] },
   },
+};
+// Upgrades that open during a game. `at`: what it takes to be offered one. `start`: how it looks when it is new. They live in `S.ups`, and in `S.pend` until the morning.
+export const UPGRADES = {
+  tickets: { name: 'Ticket hall', at: { flown: 500 }, price: 1000, day: 40, start: { days: 0, desks: 2, machines: 0, drops: 0, lines: { desk: [], kiosk: [], drop: [] } } },
 };
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
