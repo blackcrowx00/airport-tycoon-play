@@ -359,7 +359,8 @@ function tap(p) {
 // ---------- the bar beside a long hall ----------
 let barKey = '';
 function mapBar() { // drawn again only when something on it changed
-  const low = below.shown ? below.bar() : null, m = $('map'), b = low?.b || frameBox(), up = H > W, n = Math.round(up ? b.h - 26 : b.w); m.hidden = (below.shown ? !low : !['idle', 'place', 'card'].includes(mode) || !$('panel').hidden) || n < 120; m.style.zIndex = low ? 4 : ''; // the same bar serves both floors if (m.hidden) { barKey = ''; return; }
+  const low = below.shown ? below.bar() : null, m = $('map'), b = low?.b || frameBox(), up = H > W, n = Math.round(up ? b.h - 26 : b.w); m.hidden = (below.shown ? !low : !['idle', 'place', 'card'].includes(mode) || !$('panel').hidden) || n < 120; m.style.zIndex = low ? 4 : ''; // the same bar serves both floors
+  if (m.hidden) { barKey = ''; return; }
   const S = G.S, lo = low ? 0 : front(), to = HX + S.L - lo, near = up ? axes.x[1] : axes.x[0], mid = low ? low.mid : middle(), half = (up ? b.h : b.w) / near / (low ? low.zoom : view.zoom) / 2, at = (x) => Math.max(0, Math.min(n, (x - lo) / to * n)), from = at(mid - half), end = at(mid + half), x0 = up ? W - safe.r - 44 : safe.l, y0 = up ? b.y + 26 : b.y + b.h + 1;
   const gates = S.pieces.filter((p) => p.k === 'gate'), bad = (low ? low.bad : trouble).map((a) => { const g = gates.findIndex((p) => a.x >= p.x && a.x < p.x + 5 && /^Gate/.test(a.text)); return { g, x: a.x < 0 ? lo / 2 : a.x < HX ? HX / 2 : a.x, mild: a.mild }; });
   const key = [n, lo, up, !!low, x0, y0, from | 0, end | 0, S.L, gates.map((p) => p.x + (p.shut ? 's' : '')).join(), bad.map((q) => `${q.g} ${q.x | 0} ${q.mild}`).join()].join('|'); if (key === barKey) return; barKey = key;
@@ -388,7 +389,7 @@ const below = mountBaggage(document.body, {
 function goDown(x) { if (evenings()) $('panel').hidden = true; else setMode('idle'); toast = null; if (x === undefined && lowBad) x = lowBad.x; below.open(x); if (!told.low) { told.low = 1; saveSoon = saveSoon || 0.1; explain('baggage', 0, true); } }
 function goUp(go) { if (!below.shown) return; below.close(); barKey = ''; resize(); if (evenings()) return showReport(); refresh(); home(true); go?.(); }
 const downSays = () => [lowBad ? '! Go down' : 'Go down', lowBad?.level > 1 ? 'main' : lowBad ? 'warn' : 'floor', () => goDown()];
-const lowAhead = (f) => `Next day: about ${f.bags} bags, ${f.missed ? `and ${f.missed} will miss their plane. ${f.fix}` : 'and all will make it'}.`;
+const lowAhead = (f) => `Next day: about ${f.bags} bags, ${f.missed ? `and ${f.missed} will miss their plane. ${f.fix}` : f.late ? '' : 'and all will make it'}${f.late ? `${f.missed ? '. ' : ''}${f.late} will come down too late, because the ticket hall is slow` : ''}.`;
 const lowNews = () => { if (!level(G.S)) return null; if (live()) return lowBad?.level > 1 ? [`Baggage level: ${lowBad.text}`, 'no'] : null; if (!plan() || !bagsOn(G.S)) return null; const f = outlookBags(G.S); return f.level ? [`Baggage level: about ${f.missed} of ${f.bags} bags will miss their plane`, f.level > 1 ? 'no' : 'mid'] : null; };
 function lowBox() { // the baggage level in a line or two
   const S = G.S, q = G.day?.low; if (q) return el('p', `load${LEVEL[lowBad?.level || 0][0]}`, `Baggage level: ${q.log.loaded} bags on their planes, ${q.log.missed} left behind.${lowBad ? ` ${lowBad.text}.` : ''}`);

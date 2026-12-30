@@ -3,6 +3,7 @@
 // Its state is `S.ups.baggage` (what is built) and the day `d` from makeBags (what is moving). Nothing here changes `S` except through DO.
 import { N, BAGGAGE as B } from './numbers.js';
 import { HX } from './world.js';
+import { bagsDown } from './sim.js';
 import { makeRng } from './rng.js';
 
 export const DT = N.tick;
@@ -124,7 +125,7 @@ export function refitBags(S, d) {
   for (const f of d.flights) if (!d.docks.has(f.g)) d.docks.set(f.g, { g: f.g, room: 0, bags: [] }); for (const p of n.gates) if (!d.docks.has(p.x)) d.docks.set(p.x, { g: p.x, room: 0, bags: [] }); for (const k of d.docks.values()) k.room = room(k.g);
   while (d.machines.length > lv.machines) { const b = d.machines.pop().bag; if (b) { b.st = PILE; d.pile.unshift(b); } } while (d.machines.length < lv.machines) d.machines.push({ bag: null, timer: 0, held: 0 });
   for (const [t, b] of [...d.occ]) if (!n.fed.has(t) || !isBelt(n, t) || !(n.dist.get(b.g)?.[t] >= 0)) { d.occ.delete(t); lay(b, tx(t) + 0.5, ty(t) + 0.5); } // its belt is gone: it lies on the floor until a handler comes by
-  while (d.handlers.length > lv.handlers) { const h = d.handlers.pop(); for (const b of h.carry) lay(b, h.x, h.y); if (h.job?.called) d.calls.unshift(h.job); }
+  while (d.handlers.length > lv.handlers) { const h = d.handlers.pop(); for (const b of h.carry) lay(b, h.x, h.y); if (h.job?.called) d.calls.unshift(h.job); if (h.job?.bag) h.job.bag.claim = false; }
   while (d.handlers.length < lv.handlers) { const i = d.handlers.length, x = HX + 1 + i * 1.2; d.handlers.push({ i, x, y: -1.7, px: x, py: -1.7, job: null, timer: 0, carry: [], moving: false, hx: 1 }); }
   while (d.carts.filter((c) => !c.leaving).length < lv.carts) { const back = d.carts.find((c) => c.leaving); if (back) { back.leaving = false; continue; } const i = d.carts.length; d.carts.push({ i, x: YARD.x, y: YARD.y, px: YARD.x, py: YARD.y, load: [], timer: 0, wait: 0, out: false, moving: false, hx: 1 }); }
   let extra = d.carts.filter((c) => !c.leaving).length - lv.carts; for (let i = d.carts.length - 1; i >= 0 && extra > 0; i--) if (!d.carts[i].leaving) { d.carts[i].leaving = true; extra--; } // a cart on the road finishes its round first
@@ -233,8 +234,8 @@ export function endBags(S, d) { d.flights.forEach((f, i) => { if (!f.gone) shut(
 const cap = (s) => s[0].toUpperCase() + s.slice(1), nOf = (S, g) => gatesOf(S).findIndex((p) => p.x === g) + 1, many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const quiet = (S) => { const n = net(S); return n.mouths.findIndex((m) => !n.live.has(m)); }; // a machine with no belt that goes anywhere
 // What to do about one kind of trouble. Only things that can still be done.
-export function fixFor(S, k, g) {
-  const lv = level(S), n = net(S), idle = quiet(S), no = nOf(S, g), served = n.served.has(g), or = (...l) => cap(l.filter(Boolean).slice(0, 2).join(', or ') || 'close a gate, so fewer bags come at once');
+export function fixFor(S, k, g, now = false) { // `now`: in the middle of the day, when closing a gate only helps tomorrow
+  const lv = level(S), n = net(S), idle = quiet(S), no = nOf(S, g), served = n.served.has(g), or = (...l) => cap(l.filter(Boolean).slice(0, 2).join(', or ') || (now ? 'for tomorrow: close a gate' : 'close a gate, so fewer bags come at once'));
   if (k === 'screen') return idle >= 0 && n.live.size ? `Draw a belt from machine ${idle + 1}, so it can share the work` : or(lv.machines < B.machine.most && 'get another screening machine', served && idle < 0 && lv.machines > 1 && 'let more machines reach the busy gates');
   if (k === 'cart') return or(no && !served && `draw a belt to gate ${no}`, lv.carts < B.cart.most && 'hire a cart'); if (k === 'load') return or(lv.handlers < B.handler.most && 'hire a handler');
   if (k === 'full') return or(lv.handlers < B.handler.most && 'hire a handler', no && !lv.racks.includes(g) && `put a shelf at gate ${no}`, 'use a longer side belt there, so bags wait off the main belt'); if (k === 'floor') return or(lv.handlers < B.handler.most && 'hire a handler', 'change belts in the evening');
@@ -250,7 +251,7 @@ export function bagReport(S, d) { // the evening, in the shape game.js uses: mon
 }
 // What is going wrong right now, worst first. `level` 1 is a warning, 2 is bags about to be left behind.
 export function trouble(S, d) {
-  const out = [], add = (k, level, text, x, y, g = 0, t = null) => out.push({ k, level, text, fix: fixFor(S, k, g), x, y, g, t }), risk = (l, s) => l.filter((b) => b.dep - d.t < s).length;
+  const out = [], add = (k, level, text, x, y, g = 0, t = null) => out.push({ k, level, text, fix: fixFor(S, k, g, true), x, y, g, t }), risk = (l, s) => l.filter((b) => b.dep - d.t < s).length;
   if (d.pile.length > B.waits) add('screen', d.pile.length > B.waits * 2 || risk(d.pile, 30) ? 2 : 1, `${d.pile.length} bags wait for screening`, ...PILEAT); if (d.corner.length > B.cart.holds) add('cart', risk(d.corner, 26) ? 2 : 1, `${d.corner.length} bags wait for a cart`, ...CORNERAT, 0);
   const seen = new Set(); for (const [t, b] of d.occ) if (b.still > B.jam) { const [k, x, y, g] = holdUp(d, t), key = k + (k === 'full' ? g : `${x},${y}`); if (seen.has(key)) continue; seen.add(key); add(k, b.still > B.jam * 2 ? 2 : 1, k === 'full' ? `Gate ${nOf(S, g)} is full, so the belt stopped` : 'Bags are stuck here', x + 0.5, y + 0.5, g, tile(x, Math.max(0, y))); }
   for (const k of d.docks.values()) { const n = k.bags.filter((b) => b.dep - d.t < 9).length; if (n > 2) add('load', 2, `Gate ${nOf(S, k.g)}: load ${n} bags fast`, k.g + 2.5, -1, k.g); } const lost = d.live.filter((b) => b.st === FLOOR); if (lost.length > 2) add('floor', 1, `${lost.length} bags on the floor`, lost[0].x, lost[0].y); return out.sort((a, b) => b.level - a.level).slice(0, 4);
@@ -275,12 +276,12 @@ export function pretend(S, day = S.day) {
   });
   bags.sort((a, b) => a.at - b.at || a.f - b.f || a.look - b.look); return { flights, bags, end: Math.max(0, ...flights.map((f) => f.dep)) + 5 };
 }
-export function playPretend(S, day = S.day, each = null) { // a whole day at once
-  const p = pretend(S, day), d = makeBags(S, p.flights); let k = 0; while (d.t < p.end) { while (k < p.bags.length && p.bags[k].at <= d.t + DT) { const b = p.bags[k++]; dropBag(d, { f: b.f, look: b.look, big: b.big, after: b.at - d.t }); } tickBags(S, d); each?.(d); } endBags(S, d); return d;
+export function playPretend(S, day = S.day, each = null, p = pretend(S, day)) { // a whole day at once
+  const d = makeBags(S, p.flights); let k = 0; while (d.t < p.end) { while (k < p.bags.length && p.bags[k].at <= d.t + DT) { const b = p.bags[k++]; dropBag(d, { f: b.f, look: b.look, big: b.big, after: b.at - d.t }); } tickBags(S, d); each?.(d); } endBags(S, d); return d;
 }
 // Tomorrow, played through once with today's belts and staff. `level`: 0 fine, 1 a few bags in danger, 2 many.
 let asked = '', told = null; // the same question is asked many times a second
 export function outlookBags(S) {
-  const key = JSON.stringify([S.seed, S.day, S.phase, S.L, S.appeal, S.ads, S.adsToday, S.ups.tickets?.days, S.ups.tickets?.shut, level(S), gatesOf(S).map((p) => [p.x, p.shut, p.from])]); if (key !== asked) { asked = key; told = nextBags(S); } return told;
+  const key = JSON.stringify([S.seed, S.day, S.phase, S.L, S.appeal, S.ads, S.adsToday, S.ups.tickets, level(S), gatesOf(S).map((p) => [p.x, p.shut, p.from])]); if (key !== asked) { asked = key; told = nextBags(S); } return told;
 }
-function nextBags(S) { const s = S.phase === 'report' ? { ...S, day: S.day + 1 } : S, d = playPretend(s, s.day), r = bagReport(s, d), top = r.bad[0], sh = share(d.log); return { bags: r.bags, missed: r.missed, level: sh > 0.08 ? 2 : sh > 0.015 ? 1 : 0, text: top?.text || '', fix: top?.fix || '', x: top?.x, y: top?.y }; }
+function nextBags(S) { const s = S.phase === 'report' ? { ...S, day: S.day + 1 } : S, d = playPretend(s, s.day, null, s.ups.tickets?.lines ? bagsDown(s) : undefined), r = bagReport(s, d), top = r.bad[0], sh = share(d.log); return { bags: r.bags, missed: r.missed, late: r.late, level: sh > 0.08 ? 2 : sh > 0.015 ? 1 : 0, text: top?.text || '', fix: top?.fix || '', x: top?.x, y: top?.y }; }

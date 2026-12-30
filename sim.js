@@ -309,8 +309,13 @@ export function forecast(S, d = null, ahead = 1e9, pace = 1) {
   if (pace === 1 && (!out.level || hall?.level === 0)) { const slow = forecast(S, d, ahead, N.slowDay); if (!out.level && slow.level > 1) Object.assign(out, slow, { wait, level: 1, hall }); if (hall?.level === 0 && slow.hall.level > 1) out.hall = { ...slow.hall, wait: hall.wait, level: 1 }; } // fine only if a slightly slower day is fine too: a short line can tip over at once
   return out;
 }
+// The bags of the next day, and when each comes down to the baggage level: the ticket hall played through as in `forecast`.
+export function bagsDown(S) {
+  const { flights, people } = makeDay({ ...S, adsToday: S.ads, pieces: S.pieces.filter((p) => p.k === 'gate' && !(p.from > S.day)).sort((a, b) => a.x - b.x) }, true), low = { flights, down: [] }; counters(null, tix(S), people, () => {}, 300 + N.tickets.shift, 1, low);
+  return { flights: flights.map((f) => ({ g: f.g, w: f.w, dep: f.dep })), bags: low.down.sort((a, b) => a.at - b.at || a.f - b.f || a.look - b.look), end: Math.max(0, ...flights.map((f) => f.dep)) + 5 };
+}
 // The ticket hall for `forecast`: the people who will really come, one by one, making the same choices, in the same kind of lines. Everyone who is done goes on to `arrive`, at security.
-function counters(d, h, who, arrive, till, pace) {
+function counters(d, h, who, arrive, till, pace, low = null) {
   const DT4 = 0.25, c = N.tickets, Q = {}, start = d ? d.t : 0, coming = [], tail = (k) => { const t = h.lines[k].at(-1) ?? COUNTERS[k].front; return [X(t) + 0.5, Y(t) + 0.5]; }, way = (k, p, x, y) => { const [a, b] = Q[k].tail; return Math.max(0, Math.max(Math.abs(a - x), Math.abs(b - y)) + 0.4 * Math.min(Math.abs(a - x), Math.abs(b - y)) - 1) / p.pace; };
   for (const k in COUNTERS) if (h[COUNTERS[k].n] > 0) { const cap = (h.lines[k].length + 1) * 2; Q[k] = { q: [], busy: Array(h[COUNTERS[k].n]).fill(null), cap, walk: cap / 2 / N.linePace, tail: tail(k), going: 0, wait: 0, at: 0, peak: 0 }; }
   const send = (o, t, x, y) => { // where next, for someone at this spot
@@ -321,10 +326,11 @@ function counters(d, h, who, arrive, till, pace) {
   if (d) { for (const k in Q) { const r = d.rt[k], g = Q[k]; if (!r) continue; for (const p of r.q) g.q.push({ o: { p, ticket: p.ticket, bag: p.bag }, since: start - p.wait, ready: start + (p.inR ? p.pos : g.walk * N.linePace) / N.linePace }); r.busy.forEach((p, i) => { if (p) g.busy[i] = { o: { p, ticket: p.ticket, bag: p.bag }, left: p.timer }; }); }
     for (let i = d.first || 0; i < d.next; i++) { const p = d.people[i]; if (!p.air && p.st === WALK && p.x < 5) send({ p, ticket: p.ticket, bag: p.bag }, start, p.x, p.y); } }
   let i = 0; for (let t = start; t < till; t += DT4) {
+    if (low) for (const f of low.flights) if (!f.off && t >= f.dep - N.boardClose) { f.off = true; const mine = (e) => e.o.p.f === f.i; for (const k in Q) { const g = Q[k]; g.q = g.q.filter((e) => !mine(e)); g.busy = g.busy.map((e) => (e && mine(e) ? null : e)); } for (let j = coming.length - 1; j >= 0; j--) if (mine(coming[j])) Q[coming.splice(j, 1)[0].k].going--; } // their plane has closed, so they leave the line
     for (; i < later.length && later[i].p.at <= t; i++) send(later[i], t, -TW + 0.5, DY + 0.5);
     for (let j = coming.length - 1; j >= 0; j--) if (coming[j].t <= t) { const { o, k } = coming[j]; coming.splice(j, 1); Q[k].going--; Q[k].q.push({ o, since: t, ready: t + Q[k].walk }); }
     for (const k in Q) { const g = Q[k], slow = muddled(g.q.length, g.cap); g.peak = Math.max(g.peak, g.q.length);
-      for (let b = 0; b < g.busy.length; b++) { const s = g.busy[b]; if (s && (s.left -= DT4) <= 0) { g.busy[b] = null; if (k !== 'drop') s.o.ticket = false; if (k !== 'kiosk') s.o.bag = false; send(s.o, t, COUNTERS[k].x[b % COUNTERS[k].x.length] + 0.5, Y(COUNTERS[k].front) + 0.5); }
+      for (let b = 0; b < g.busy.length; b++) { const s = g.busy[b]; if (s && (s.left -= DT4) <= 0) { g.busy[b] = null; if (k !== 'drop') s.o.ticket = false; if (k !== 'kiosk') { if (low && s.o.bag) low.down.push({ f: s.o.p.f, at: t + Math.abs(COUNTERS[k].x[b % COUNTERS[k].x.length] + 0.5 - CHUTE) / N.belt + 1.5, big: s.o.p.odd, look: s.o.p.look }); s.o.bag = false; } send(s.o, t, COUNTERS[k].x[b % COUNTERS[k].x.length] + 0.5, Y(COUNTERS[k].front) + 0.5); }
         if (!g.busy[b] && b < h[COUNTERS[k].n] && g.q.length && g.q[0].ready <= t) { const { o, since } = g.q.shift(); g.busy[b] = { o, left: N[k].time * slow / pace }; if (t - since > g.wait) { g.wait = t - since; g.at = t; } } }
       if (g.q.length && t - g.q[0].since > g.wait) { g.wait = t - g.q[0].since; g.at = t; } }
   }
