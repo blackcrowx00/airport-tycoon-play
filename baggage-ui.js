@@ -55,7 +55,7 @@ export function mountBaggage(root, host) {
   }
   function gateCard() {
     const g = sel.g, n = net(S()), lv = level(S()), i = n.gates.findIndex((p) => p.x === g), c = el('div', 'card'), k = d()?.docks.get(g), row = el('div', 'row'), has = n.served.has(g); if (i < 0) return go('idle'), null; c.append(top(`Gate ${i + 1}`), el('p', '', `${has ? 'Bags come by belt' : 'No belt, so carts bring the bags'}. Room for ${B.dock.holds + (lv.racks.includes(g) ? B.dock.shelf : 0)} bags${k ? `, ${k.bags.length} there now` : ''}`));
-    if (!has) { const way = bg.shortest(S(), g), p = way && plan(S(), way), b = btn(p ? `Shortest belt, ${money(p.cost)}` : 'No way for a belt', 'go', () => doIt('auto', { g }, `Gate ${i + 1} has a belt`), 'lowauto'); b.disabled = !p || p.cost > S().money; row.append(b); }
+    if (!has) { const way = bg.shortest(S(), g), p = way && plan(S(), way), b = btn(p ? `Shortest belt, ${money(p.cost)}` : 'No way for a belt', 'go', () => doIt('auto', { g }, `Gate ${i + 1} has a belt`), 'lowauto'); b.disabled = !p || (p.cost > 0 && p.cost > S().money); row.append(b); }
     if (!lv.racks.includes(g)) { const b = btn(`Shelf for ${B.dock.shelf} more bags, ${money(B.price.shelf)}`, '', () => doIt('shelf', { g }, 'More room for bags'), 'lowshelf'); b.disabled = S().money < B.price.shelf; row.append(b); } if (row.children.length) c.append(row); return c;
   }
   function beltCard() {

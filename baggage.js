@@ -80,7 +80,7 @@ export function stretchAt(S, t) {
 const worth = (S) => { const n = net(S); return n.belts * B.price.tile + n.sorters.size * B.price.sorter; };
 export function refund(S, edges) { const lv = level(S), gone = new Set(edges), after = { ...S, ups: { ...S.ups, baggage: { ...lv, edges: lv.edges.filter((e) => !gone.has(e)) } } }; return Math.round((worth(S) - worth(after)) * B.back); }
 const put = (S, edges) => { const lv = level(S); lv.edges = [...new Set([...lv.edges, ...edges])].sort((a, b) => a - b); };
-const pay = (S, n) => { if (S.money < n) return false; S.money -= n; return true; };
+const pay = (S, n) => { if (n > 0 && S.money < n) return false; S.money -= n; return true; };
 
 // ---------- everything the player can do. Each returns null, or why not (a key of NO) ----------
 export const DO = {

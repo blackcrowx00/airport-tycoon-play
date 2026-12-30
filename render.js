@@ -1,9 +1,9 @@
 // All drawing on the canvas. Plain shapes, no picture files. Reads the game, never changes it.
 import { P, toScreen, toWorld, axes, upright, setUpright } from './view.js';
-import { N } from './numbers.js';
+import { N, CHALLENGES } from './numbers.js';
 import { HX, KINDS, T, X, Y, LANES, FASTROW, DEEP, GATE, TW, DY, COUNTERS, CHUTE, tix, linesOf, layout, keyOf, ends } from './world.js';
 import { groundOutside, itemsOutside, signsOutside, outsideSeen } from './parking-view.js';
-import { WALK, LINE, SERVED, SIT, LOOK, ABOARD, GONE } from './sim.js';
+import { WALK, LINE, SERVED, SIT, LOOK, ABOARD, GONE, helped } from './sim.js';
 
 export const GOOD = '#0f766e', BAD = '#b93a0a', INK = '#22304a', FONT = 'OpenDyslexic, sans-serif';
 let g; // the context being drawn on
@@ -148,6 +148,7 @@ function ticketHall(S, items, t, d, k, calm) {
   }]);
   for (const kind of ['desk', 'drop']) COUNTERS[kind].x.forEach((x, i) => { const on = !off && i < h[COUNTERS[kind].n], c = COLOR[kind];
     items.push([deep(x + 0.5, 0.85), () => { if (on) { const [a, b] = P(x + 0.5, 0.58); person(a, b, { look: i * 5 + (kind === 'desk' ? 2 : 9), t, moving: false, face: 1, bag: false, fine: false }); } box(x + 0.08, 0.68, x + 0.92, 0.94, 0, 11, on ? c : '#b3b9c5'); if (on) box(x + 0.18, 0.72, x + 0.4, 0.8, 11, 17, '#34405c'); }]); });
+  if (helped(S) && !off) items.push([deep(-5.4, 4.6), () => { const [a, b] = P(-5.4, 4.6); line('#8a5a00', 3, [[a + 7, b - 10], [a + 7, b - 34]]); person(a, b, { look: 4, t, moving: false, face: 1, bag: false, fine: true }); dot('#fff', a + 7, b - 40, 11); dot('#f2b632', a + 7, b - 40, 9); for (const q of [0, 5]) line('#22304a', 2.6, [[a + 2 + q, b - 44], [a + 6 + q, b - 40], [a + 2 + q, b - 36]]); }]); // the helper, with a sign that says "quicker"
   for (let i = 0; i < h.machines; i++) { const x = COUNTERS.kiosk.x[i]; items.push([deep(x + 0.5, 7.4), () => { box(x + 0.22, 7.08, x + 0.78, 7.45, 0, 19, off ? '#a3a8b8' : COLOR.kiosk); if (!off) { const [m, n] = P(x + 0.5, 7.26, 21); dot('#bfe6ff', m, n, 5, 3.2); } }]); }
 }
 function seatsArt(p, items) { items.push([deep(p.x + 1, p.y + 0.3), () => { for (let i = 0; i < 4; i++) { const a = p.x + 0.06 + i * 0.48; box(a, p.y + 0.16, a + 0.42, p.y + 0.27, 4, 15, '#2f8f87'); box(a, p.y + 0.27, a + 0.42, p.y + 0.74, 4, 7, '#43aaa1'); } }]); }
@@ -203,7 +204,7 @@ export function draw(ctx, v, s, W, H, dpr) {
   }
   if (s.ghost) { const p = s.ghost, q = [], keep = items.length; if (p.k === 'gate') { items.push([-1e5, () => gateFloor(p, n, [])]); gateArt(p, n, items); } else if (p.k === 'window') windowArt(p, items, S); else if (p.k === 'seats') seatsArt(p, items); else roomArt(S, p, items, t, null, calm); for (let i = keep; i < items.length; i++) { const f = items[i][1]; items[i][1] = () => { g.globalAlpha = 0.75; f(); g.globalAlpha = 1; }; } }
   // Planes go under the building's own walls but over the runway.
-  const fly = []; gates.forEach((p, i) => { if (p.shut || (p.from > S.day)) return; const a = planeAt(d, p.x); if (a && (a.up || shown(p))) { fly.push([p, a, i]); if (!a.up) plane(a.x, a.y, a.turn, 0, TAILS[i % 7]); } });
+  const { tail } = CHALLENGES[S.ch], fly = []; gates.forEach((p, i) => { if (p.shut || (p.from > S.day)) return; const a = planeAt(d, p.x); if (a && (a.up || shown(p))) { fly.push([p, a, i]); if (!a.up) plane(a.x, a.y, a.turn, 0, tail || TAILS[i % 7]); } });
   if (s.spots) for (const p of s.spots) { const size = KINDS[p.k].size, side = KINDS[p.k].side, y0 = side === 'run' ? -0.5 : side === 'wall' ? S.w : p.y, y1 = side === 'run' ? 0 : side === 'wall' ? S.w + 0.5 : p.y + 1; poly('#ffd84f', flat(p.x, y0, p.x + size, y1)); }
   if (d) {
     for (let i = d.first || 0; i < d.next; i++) { const p = d.people[i]; if (p.st === GONE) continue;
@@ -214,7 +215,7 @@ export function draw(ctx, v, s, W, H, dpr) {
   }
   if (near) itemsOutside(g, out, items, yard, v.zoom);
   items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
-  for (const [, a, i] of fly) if (a.up) plane(a.x, a.y, a.turn, a.up, TAILS[i % 7]);
+  for (const [, a, i] of fly) if (a.up) plane(a.x, a.y, a.turn, a.up, tail || TAILS[i % 7]);
   if (s.box) { const [x0, y0, x1, y1] = s.box; poly(null, flat(x0, y0, x1, y1), '#e4572e', 4); }
 
   // Everything below keeps its size on the screen.

@@ -21,6 +21,7 @@ export const N = {
   // Who comes: `bags` have a bag to check, `odd` of those have a bag only a person at a desk can take, `ticket` still need a ticket (of the people with, and without, a bag). `fill`: how much fuller planes are, because people with bags can fly from here now. Word gets around: `word` is how much of all this comes on the hall's first day, and how much more on each day after. `light`: without the bag they walk this much quicker.
   tickets: { shift: 36, lead: [12, 34], walk: 5, bags: 0.45, odd: 0.2, ticket: [0.55, 0.2], fill: 0.1, word: [0.4, 0.2], fee: 4, slowCost: 0.15, light: 1.12, ok: 16, limit: 32 },
   desk: { time: 7, most: 5 }, kiosk: { time: 5, most: 6 }, drop: { time: 2.8, most: 3 }, // seconds for each person, and how many fit
+  helper: { from: 9, quick: 0.65 }, // with this many counters open (desks, machines and bag drops together), a helper gets people in line ready, and every counter takes this much of the time
   belt: 1.6, // tiles a second
   soon: 60, // how far ahead the warning during the day looks
   secOk: 15, secLimit: 28, // the longest wait at security, in seconds: fine below the first, and from the second on people miss planes
@@ -31,6 +32,8 @@ export const N = {
   // Dirt
   litterWalk: 0.011, litterFood: 0.1, litterDrop: 0.34, bathUse: 0.035, bathShut: 1, night: 0.45, sweep: 0.9, scrub: 4.5, cleanerPace: 2.4,
   // Money
+  trouble: { missed: 0.08, lines: 0.04, big: 0.17 }, // when the advice puts mending first: this share of the people missed planes, or this share because of a line, or one thing in the evening's list hurt this much for each person
+  deep: 400, // this much in the red, after two days at a loss, the evening says it will be hard to turn around
   fare: 6, hallDay: 1.8, start: { cleaners: 0, lanes: 2 },
   price: { kiosk: 120, gate: 450, window: 250, bath: 200, cafe: 300, shop: 300, seats: 60, floor: 15, wide: 10, fast: 500, scanner: 750, ads: 150 },
   priceBefore: { gate: 600, floor: 30 }, // what these cost before 2026-12-30: a day saved back then is played again at the prices of that day
@@ -55,6 +58,16 @@ export const CHALLENGES = {
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['gate', 28], ['gate', 33], ['gate', 38], ['gate', 43], ['gate', 48], ['bath', 24]],
     story: 'Too many gates, one bathroom, nothing to eat and a loan to repay. Save it.',
     goal: { stars: 3, profitDays: [3, 4] },
+  },
+  // Made for large terminals. `rent`: what the city asks each day, by year; the last one goes on. `checks`: on these evenings the airline looks at the same things a goal can ask for, and pays if they are all there.
+  // `at`: upgrades that are offered earlier here than in `UPGRADES`. `after`: a good one to play first. Nothing is ever locked. `tail`: the color of the airline's planes.
+  wings: {
+    name: 'New Wings', kind: 'Trial', after: 'pebble', days: 16, seed: 37, L: 30, w: 4, money: 2000, appeal: 45, loan: 0, rent: [0, 550, 1100, 1650],
+    pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['bath', 14]],
+    story: 'Kettle City wants a new terminal for a new airline, Marigold Air. You get a bare hall to try it out in. The first year has no rent. After that, it goes up every year.',
+    checks: [{ day: 4, gates: 5, pay: 1000 }, { day: 8, stars: 3, pay: 1250 }, { day: 12, flown: 3600, pay: 1500 }],
+    at: { tickets: { flown: 300 }, parking: { flown: 1100 }, baggage: { bags: 350 }, shuttle: { flown: 2700 } }, airline: 'Marigold Air', tail: '#f39a1e',
+    goal: { gates: 10, stars: 2.8, flown: 4700 }, path: [[1, 3], [4, 5], [12, 10]], fit: { bath: 1.5, cafe: 2.6, shop: 3.4, window: 5, seats: 2.5 }, // for the advice in the evening about what comes first. `path`: day and gates. `fit`: how many gates share one of these
   },
 };
 // Upgrades that open during a game. `at`: what it takes to be offered one. `start`: how it looks when it is new. They live in `S.ups`, and in `S.pend` until the morning.
