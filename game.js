@@ -1,0 +1,180 @@
+// The whole game apart from the page: building, money, goals, evenings, and a save that replays the day. No DOM.
+import { N, CHALLENGES } from './numbers.js';
+import { KINDS, check, settle, spots, canGrow, keyOf, sortPieces, drawTo, linesOf, isFloor, gatePath, refile, STRIDE, T, X, Y, HX, NO } from './world.js';
+import { makeDay, tick, refit, setCleaners, forecast, DT } from './sim.js';
+
+const copy = (o) => JSON.parse(JSON.stringify(o));
+export function newGame(ch, seed) {
+  const c = CHALLENGES[ch];
+  const S = { v: 3, ch, seed: seed ?? c.seed, day: 1, phase: 'plan', money: c.money, appeal: c.appeal, L: c.L, w: c.w, main: [], fast: false, fastRope: [], scanner: false, lanes: N.start.lanes, cleaners: N.start.cleaners,
+    ads: false, adsToday: false, flown: 0, history: [], litter: [], pend: { long: 0, wide: 0, fast: false, scanner: false }, spent: 0, firsts: {}, result: null, won: 0,
+    pieces: sortPieces(c.pieces.map(([k, x, y]) => ({ k, x, ...(k === 'seats' ? { y } : { rope: [] }) }))) };
+  return open(S);
+}
+function open(S) { const G = { S, day: null, base: copy(S), acts: [], undo: [] }; return G; }
+
+// ---------- prices ----------
+export const longer = (S, p = N.price) => p.floor * N.stepLong * (S.w + S.pend.wide), wider = (S) => N.price.wide * (S.L + S.pend.long);
+export function priceOf(S, k) { return k === 'long' ? longer(S) : k === 'wide' ? wider(S) : N.price[k]; }
+export function running(S, lanes = S.lanes, cleaners = S.cleaners, flew = null) { // what one day costs, by part. `flew`: the gates that had flights, once the day is over
+  const p = { hall: N.hallDay * S.L * S.w, places: 0, staff: N.day.lane * lanes + N.day.cleaner * cleaners + (S.fast ? N.day.fast : 0) + (S.scanner ? N.day.scanner : 0), loan: CHALLENGES[S.ch].loan };
+  for (const q of S.pieces) if (flew && q.k === 'gate' ? flew.has(q.x) : !q.shut) p.places += N.day[q.k]; p.total = p.hall + p.places + p.staff + p.loan; return p;
+}
+export const gatesOpen = (S) => S.pieces.filter((p) => p.k === 'gate' && !p.shut && !(p.from > S.day)).length;
+
+const priced = (old) => (old ? { ...N.price, ...N.priceBefore } : N.price); // `old`: bought before the prices changed, in a day that is being played again from a save
+// ---------- actions: everything the player can do goes through here ----------
+const DO = {
+  build(S, { k, x, y, old }, G) {
+    const p = { k, x, ...(k === 'seats' ? { y } : { rope: [] }) }; if (!pay(S, priced(old)[k])) return 'money';
+    if (k === 'gate' && G.day) p.from = S.day + 1; S.pieces.push(p); return check(S);
+  },
+  move(S, { key, x, y }, G) {
+    const p = find(S, key); if (!p) return 'gone'; if (p.k === 'gate' && G.day && !(p.from > S.day)) return 'evening'; const by = x - p.x; p.x = x; if (p.k === 'seats') p.y = y; if (p.rope) p.rope = p.rope.map((t) => t + by);
+    if (check(S) && p.rope) p.rope = []; return check(S);
+  },
+  remove(S, { key, old }, G) { const p = find(S, key); if (!p) return 'gone'; if (p.k === 'gate' && G.day && !(p.from > S.day)) return 'evening'; if (p.k === 'gate' && S.pieces.filter((q) => q.k === 'gate').length < 2) return 'one'; S.money += Math.round(priced(old)[p.k] * N.back); S.pieces = S.pieces.filter((q) => q !== p); return check(S); },
+  flip(S, { key }) { const p = find(S, key); if (!p || !p.rope) return 'gone'; p.flip = !p.flip; p.rope = []; return check(S); },
+  rope(S, { key, tiles }) { if (key === 'main') S.main = tiles.slice(); else if (key === 'fast') { if (!S.fast) return 'gone'; S.fastRope = tiles.slice(); } else { const p = find(S, key); if (!p || !p.rope || p.k === 'window' || p.k === 'bath') return 'gone'; p.rope = tiles.slice(); } return check(S); },
+  shut(S, { key }) { const p = find(S, key); if (p?.k !== 'gate') return 'gone'; if (!p.shut && gatesOpen(S) + S.pieces.filter((q) => q.from > S.day && !q.shut).length < 2) return 'one'; p.shut = !p.shut; if (!p.shut) delete p.shut; return null; },
+  lanes(S, { n }) { if (!(n >= 1 && n <= N.maxLanes)) return 'limit'; S.lanes = n; return null; },
+  cleaners(S, { n }) { if (!(n >= 0 && n <= N.maxCleaners)) return 'limit'; S.cleaners = n; return null; },
+  up(S, { k }) { if (S[k] || S.pend[k]) return 'have'; if (!pay(S, N.price[k])) return 'money'; S.pend[k] = true; return null; },
+  long(S, { old }) { if (S.L + S.pend.long + N.stepLong > N.maxLong) return 'limit'; if (!pay(S, longer(S, priced(old)))) return 'money'; S.pend.long += N.stepLong; return null; },
+  wide(S) { if (S.w + S.pend.wide + 1 > N.maxWide) return 'limit'; if (!pay(S, wider(S))) return 'money'; S.pend.wide++; return null; },
+  ads(S) { if (S.ads) return 'have'; if (!pay(S, N.price.ads)) return 'money'; S.ads = true; return null; },
+};
+export const WHY = { ...NO, money: 'Not enough money', gone: 'That is not there any more', evening: 'Gates can only move in the evening', one: 'Keep at least one gate', limit: 'That is the limit', have: 'You already have that' };
+const find = (S, key) => S.pieces.find((p) => keyOf(p) === key);
+function pay(S, n) { if (S.money < n) return false; S.money -= n; return true; }
+
+export function act(G, a) { // returns null, or why not
+  if (a.a === 'undo') { const u = G.undo.pop(); if (!u) return 'gone'; const { money } = G.S; Object.assign(G.S, copy(u.S)); G.S.money = money + u.cost; G.acts.push({ ...a, t: G.day?.tick || 0 }); after(G); return null; }
+  if (a.a === 'open') { if (G.day || G.S.phase === 'report') return 'gone'; G.acts.push({ ...a, t: 0 }); startDay(G); return null; }
+  if (a.a === 'call') { if (!G.day) return 'gone'; G.day.call = { tile: a.tile, ...(a.bath ? { bath: a.bath } : {}) }; G.day.cleaners.forEach((c) => { if (!c.on) c.job = null; }); G.acts.push({ ...a, t: G.day.tick }); return null; }
+  if (!DO[a.a] || G.S.phase === 'report') return 'gone';
+  const before = copy(design(G.S)), m = G.S.money, why = DO[a.a](G.S, a, G);
+  if (why) { Object.assign(G.S, before); G.S.money = m; return why; }
+  sortPieces(G.S.pieces); if (!G.day) instant(G.S);
+  G.undo.push({ S: before, cost: m - G.S.money, at: G.day?.tick || 0 }); if (G.undo.length > 60) G.undo.shift();
+  G.S.spent += Math.max(0, m - G.S.money); G.acts.push({ ...copy(a), t: G.day?.tick || 0 }); after(G); return null;
+}
+const design = (S) => ({ pieces: S.pieces, main: S.main, fast: S.fast, fastRope: S.fastRope, scanner: S.scanner, lanes: S.lanes, cleaners: S.cleaners, L: S.L, w: S.w, pend: S.pend, ads: S.ads });
+function instant(S) { // hall work and security upgrades happen while the doors are closed
+  const { pend } = S; S.L += pend.long; for (let i = 0; i < pend.wide; i++) { // the café side moves out, lines and all
+    const half = S.w >> 1; S.w++; for (const p of S.pieces) if (KINDS[p.k].side === 'wall') p.rope = (p.rope || []).map((t) => T(X(t), Y(t) + 1)); else if (p.k === 'seats' && p.y >= half) p.y++; }
+  if (pend.fast) S.fast = true; if (pend.scanner) S.scanner = true; S.pend = { long: 0, wide: 0, fast: false, scanner: false }; if (check(S)) settle(S);
+}
+function after(G) { if (G.day) { refit(G.S, G.day); setCleaners(G.S, G.day); } }
+function startDay(G) {
+  const { S } = G; S.adsToday = S.ads; S.ads = false; S.phase = 'day'; G.undo = [];
+  for (const p of S.pieces) if (p.from <= S.day) delete p.from; G.day = makeDay(S);
+}
+// Move the day on by one step. Returns true when evening has come.
+export function step(G) {
+  if (!G.day || G.day.over) return false; tick(G.S, G.day);
+  while (G.undo.length && G.day.tick - G.undo[0].at > 250) G.undo.shift(); // an undo during the day lasts 25 seconds
+  if (G.day.over) { evening(G); return true; } return false;
+}
+
+// ---------- the evening ----------
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export function bars(S, d) {
+  const l = d.log, all = Math.max(1, l.flown + l.missed), unm = Object.values(l.unmet).reduce((a, b) => a + b, 0), met = Object.values(l.met).reduce((a, b) => a + b, 0), wait = l.secWait / Math.max(1, l.secN);
+  const miss = l.missed / all, ease = 10 - clamp(miss * 26, 0, 6.5) - clamp((wait - 5) * 0.2, 0, 3) - clamp(l.jam / all * 1.3, 0, 2.6) - clamp(Object.values(l.spill).reduce((a, b) => a + b, 0) / all * 0.16, 0, 2.2) - clamp((l.walk / Math.max(1, l.walkN) - 5) * N.farCost, 0, N.farMost);
+  const needs = met / Math.max(1, met + unm), seat = l.seat / Math.max(1, l.seat + l.stand * 2), clean = 1 - clamp(l.dirt / Math.max(1, l.dirtN) * 1.5, 0, 1), view = clamp(l.sawN / all * 1.15, 0, 1);
+  const c = N.comfort, comfort = 10 * (c.needs * needs + c.seat * seat + c.clean * clean + c.view * view);
+  return { ease: clamp(ease, 0, 10), comfort: clamp(comfort, 0, 10), needs, seat, clean, view, wait, miss };
+}
+export const scoreOf = (e, c, p) => Math.round(1000 * (0.55 * (e + c + p) / 30 + 0.45 * Math.min(e, c, p) / 10));
+function evening(G) {
+  const { S, day: d } = G, l = d.log, b = bars(S, d), cost = running(S, l.lanes, l.cleaners, new Set(d.flights.map((f) => f.g))), income = l.fares + l.food + l.shop, profit = Math.round(income - cost.total);
+  const worth = clamp((profit + (cost.loan || 0)) / N.profitTen * 10, 0, 10), deserved = 100 * clamp(0.5 * b.ease / 10 + 0.5 * b.comfort / 10, 0, 1), was = S.appeal;
+  S.appeal = clamp(S.appeal + (deserved - S.appeal) * N.drift, 0, 100); S.money += profit; S.flown += l.flown;
+  const r = { day: S.day, flown: l.flown, missed: l.missed, why: l.why, cause: Object.keys(l.why).sort((x, y) => l.why[y] - l.why[x])[0] || null, ease: b.ease, comfort: b.comfort, profitBar: worth, score: scoreOf(b.ease, b.comfort, worth),
+    money: { fares: l.fares, food: l.food, shop: l.shop, hall: -Math.round(cost.hall), places: -cost.places, staff: -cost.staff, loan: -cost.loan }, profit, was: was / 20, stars: S.appeal / 20, wait: b.wait, worst: +l.secWorst.toFixed(1), needs: b.needs, seat: b.seat, clean: b.clean, view: b.view, gates: gatesOpen(S), L: S.L, w: S.w, most: l.most, jam: l.jam, ads: S.adsToday, ...reasons(S, d, b) };
+  S.history.push(r); S.phase = 'report'; S.adsToday = false;
+  S.litter = []; d.litter.forEach((v, t) => { if (v > 0.05) S.litter.push([t, +(v * N.night).toFixed(3)]); });
+  for (const p of S.pieces) if (p.k === 'bath') { const q = d.rt[keyOf(p)]; p.dirt = +Math.min(0.6, q?.dirt || 0).toFixed(3); }
+  const g = goals(S); if (!S.result) { if (g.every((x) => x.ok)) S.result = 'won'; else if (S.day >= CHALLENGES[S.ch].days) S.result = 'missed'; if (S.result) S.endDay = S.day; }
+  G.undo = []; G.base = copy(S); G.acts = []; G.last = d; G.day = null;
+}
+export function nextMorning(G) { const { S } = G; if (S.phase !== 'report') return; S.day++; S.phase = 'plan'; for (const p of S.pieces) if (p.from <= S.day) delete p.from; instant(S); G.base = copy(S); G.acts = []; G.last = null; }
+
+// The parts of the goal, each with how far along it is.
+export function goals(S) {
+  const g = CHALLENGES[S.ch].goal, out = [], last = S.history.at(-1), stars = S.appeal / 20;
+  if (g.gates) { const n = last && S.phase === 'report' ? last.gates : gatesOpen(S); out.push({ k: 'gates', name: `${g.gates} working gates`, short: `Gates ${n}/${g.gates}`, now: n, need: g.gates, ok: n >= g.gates }); }
+  if (g.stars) { const v = Math.floor(stars * 10 + 1e-6) / 10; out.push({ k: 'stars', name: `${g.stars} stars`, short: `Stars ${v.toFixed(1)}/${g.stars}`, now: v, need: g.stars, ok: stars >= g.stars }); }
+  if (g.flown) out.push({ k: 'flown', name: `${g.flown.toLocaleString('en-US')} people flown`, short: `Flown ${S.flown}/${g.flown}`, now: S.flown, need: g.flown, ok: S.flown >= g.flown });
+  if (g.profitDays) for (const n of g.profitDays) { const h = S.history[n - 1]; out.push({ k: 'profit' + n, name: `A profit on day ${n}`, short: `${n === g.profitDays[0] ? 'Profit day' : 'day'} ${n}`, now: h ? h.profit : 0, need: 1, ok: !!h && h.profit > 0, past: !!h }); }
+  return out;
+}
+// One thing that helped, one that hurt, each with a place on the map and what to do about it.
+const CAUSE = { security: 'the security line', jam: 'jams in the hall', line: 'a slow café or shop line', walk: 'a long walk to a far gate', gate: 'the line at the gate' };
+export const causeText = (c) => CAUSE[c] || '';
+export const lineRoom = (S) => S.main.length < 12 || canGrow(S, 'main'); // can the security line still be longer? A short one always can: drawn again, if it ran into a corner
+function secFix(S, spilled) { // only what can still be done
+  const can = [spilled && S.main.length < 6 && 'draw a longer line there', S.lanes < N.maxLanes && 'open a lane', !S.fast && !S.pend.fast && 'get the Fast Lane', !S.scanner && !S.pend.scanner && 'get the better scanner', spilled && S.main.length >= 6 && lineRoom(S) && 'draw a longer line there', gatesOpen(S) > 1 && 'close a gate, so fewer people come at once'].filter(Boolean);
+  return cap((can.length > 2 ? can.slice(0, 2) : can.slice(0, 1)).join(', or ') || 'wait for a calmer day');
+}
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+// The next day at security, as it looks now: how long people will wait, and what to do about it. Gates and upgrades that open in the morning count.
+export function outlook(S) { const s = S.phase === 'plan' ? S : { ...S, day: S.day + 1, phase: 'plan' }, f = forecast(s), line = f.peak > f.room && lineRoom(S) && (S.main.length < 6 || S.lanes >= N.maxLanes); return { ...f, line, fix: f.level ? secFix(s, f.peak > f.room) : '' }; }
+function reasons(S, d, b) {
+  const l = d.log, bad = [], good = [], all = Math.max(1, l.flown + l.missed), at = (key) => { const q = d.w.byKey[key]; return q ? [q.x + (q.p ? KINDS[q.k].size / 2 : 0), Y(q.front)] : [4, 3]; };
+  const add = (list, v, text, fix, [x, y], ref) => list.push({ v, text, fix, x, y, ref }), top = (o, pick) => Object.keys(o).filter(pick).sort((p, q) => o[q] - o[p] || (p < q ? -1 : 1))[0], w = l.why;
+  let jt = 0; for (let t = 0; t < d.jamAt.length; t++) if (d.jamAt[t] > d.jamAt[jt]) jt = t;
+  const sec = (w.security || 0) * 3 + Math.max(0, b.wait - 8) * 2.4; if (sec > 6) add(bad, sec, `Security took ${Math.round(b.wait)} seconds on average`, secFix(S, l.spill.main > 60), [4, 3], 'main');
+  // Advice never names a thing that is already at its limit: `can` asks for room first, and `or` picks the first piece of advice that still works.
+  const can = (k) => (k === 'wide' ? S.w + S.pend.wide < N.maxWide : k === 'long' ? S.L + S.pend.long < N.maxLong : (room[k] ??= spots(S, k).length > 0)), room = {}, or = (...list) => list.find(([ok]) => ok)[1], build = (k, text, what, other) => or([can(k), text], [can('long'), `Make the hall longer, to fit ${what}`], [true, other]);
+  const jam = (w.jam || 0) * 3 + l.jam / all * 7.5; if (jam > 8) add(bad, jam, 'People got stuck in a crowd here', or([can('wide') && S.L > 30, 'Go wider, or move a line or seats out of the way'], [can('wide'), 'Move a line or seats out of the way, or go wider'], [true, 'Move a line or seats out of the way']), [X(jt), Y(jt)], null);
+  const gates = S.pieces.filter((p) => p.k === 'gate'), no = (key) => gates.findIndex((p) => keyOf(p) === key) + 1, drawn = (key) => gates.find((p) => keyOf(p) === key)?.rope.length || 0, inside = (key) => { const [x, y] = at(key); return [x, y + 1.5]; };
+  const gk = top(l.spill, (k) => k.startsWith('gate')); if (no(gk) && l.spill[gk] / all > 0.35) add(bad, (w.gate || 0) * 3 + l.spill[gk] / all * 6, `People crowded around the door at gate ${no(gk)}`, or([!drawn(gk), 'Draw a line in this gate'], [canGrow(S, gk), 'Draw a longer line in this gate'], [true, 'Draw this line in another shape, so more people fit']), inside(gk), gk);
+  const fk = top(l.full, () => true); if (no(fk) && l.full[fk] / all > 0.35) add(bad, l.full[fk] / all * 14, `Gate ${no(fk)} was full, so people waited in the hall`, or([can('seats') && drawn(fk) > 3, 'Add seats in the hall nearby, or shorten the gate\'s line'], [can('seats'), 'Add seats in the hall nearby'], [drawn(fk) > 0, 'Shorten the gate\'s line'], [can('wide'), 'A wider hall has room for seats'], [true, 'Move something in the hall to fit seats nearby']), inside(fk), fk);
+  const qk = top(l.quit, () => true); if (qk && l.quit[qk] > 2) add(bad, l.quit[qk] * 1.3, `${l.quit[qk]} people gave up on this line`, or([!S.pieces.find((p) => keyOf(p) === qk)?.rope?.length && canGrow(S, qk), 'Draw it a line'], [can(qk.slice(0, 4)), 'Build another one'], [canGrow(S, qk), 'Draw it a longer line'], [can('long'), 'Make the hall longer, to fit another one'], [true, 'Move something, so this line can be longer']), at(qk), qk);
+  if (w.line) add(bad, w.line * 3, 'Slow lines made people miss planes', build('shop', 'More places to eat and shop share the load', 'more places', 'Longer lines at the cafés and shops help a little'), at(top(l.served, (k) => /cafe|shop|bath/.test(k)) || 'main'), null);
+  if (w.walk) add(bad, w.walk * 3, 'The far gate was too far for some', or([b.wait > 7 && (S.lanes < N.maxLanes || !S.scanner || !S.fast), 'Get people through security sooner'], [can('wide'), 'A wider hall keeps people moving'], [gatesOpen(S) > 1, 'Close the farthest gate, or live with a few late ones'], [true, 'Keep the way there clear']), [HX + S.L - 3, 1], null);
+  const mid = [HX + S.L / 2, S.w - 1], n = l.unmet, has = (k) => S.pieces.some((p) => p.k === k);
+  if (n.food > 4) add(bad, n.food / all * 40, has('cafe') ? `${n.food} people left hungry` : 'There is nowhere to eat', has('cafe') ? build('cafe', 'Another café, or a quicker security line', 'another café', 'Keep the hall clear, so they have time to eat') : build('cafe', 'Build a café', 'a café', 'Remove something to fit a café'), mid, null);
+  if (n.wc > 4) add(bad, n.wc / all * 48, `${n.wc} people never got to a bathroom`, has('bath') ? build('bath', 'Another bathroom, or keep this one clean', 'another bathroom', 'Keep the bathrooms clean') : build('bath', 'Build a bathroom', 'a bathroom', 'Remove something to fit a bathroom'), at(top(d.rt, (k) => k.startsWith('bath')) || 'main'), null);
+  if (n.shop > 6) add(bad, n.shop / all * 22, has('shop') ? `${n.shop} shoppers had no time to shop` : `${n.shop} people wanted a shop`, has('shop') ? build('shop', 'Give them more time or another shop', 'another shop', 'Give them more time: keep the hall clear') : build('shop', 'Build a shop', 'a shop', 'Remove something to fit a shop'), mid, null);
+  if (b.clean < 0.7) { let dt = 0; for (let t = 0; t < d.litter.length; t++) if (d.litter[t] > d.litter[dt]) dt = t; add(bad, (1 - b.clean) * 26, 'The floor was dirty', or([!S.cleaners, 'Hire a cleaner'], [S.cleaners < N.maxCleaners, 'Hire one more cleaner'], [true, 'Tap litter during the day to send a cleaner']), [X(dt), Y(dt)], null); }
+  if (l.wcShut > 5) add(bad, 12 + l.wcShut / 6, 'A bathroom closed because it was filthy', S.cleaners ? build('bath', 'Another bathroom shares the load', 'another bathroom', 'Tap it during the day to send a cleaner') : 'A cleaner keeps it open', at(top(d.rt, (k) => k.startsWith('bath'))), null);
+  if (b.seat < 0.75) add(bad, (1 - b.seat) * 22, 'Many people had to stand', or([can('seats'), 'Add seats near the busy gates'], [can('wide'), 'A wider hall has room for seats'], [true, 'Shorter lines in the gates leave more seats']), mid, null);
+  if (b.view < 0.3) add(bad, (0.3 - b.view) * 22, 'There is little to look at', build('window', 'A big window on the runway wall', 'a big window', 'Swap a gate for a big window'), [HX + S.L / 2, 0], null);
+  if (S.appeal > 0 && !bad.length) add(bad, 1, 'Nothing much. The planes could be fuller', 'More stars or ads fill more seats', [HX + 2, 0], null);
+  if (b.wait < 7) add(good, 14 - b.wait, `Security took only ${Math.max(1, Math.round(b.wait))} seconds`, '', [4, 3], 'main');
+  const ck = top(l.served, (k) => k.startsWith('cafe')); if (ck) add(good, l.served[ck] / all * 30, `This café fed ${l.served[ck]} people`, '', at(ck), ck);
+  const sk = top(l.served, (k) => k.startsWith('shop')); if (sk) add(good, l.served[sk] / all * 34, `This shop earned $${l.served[sk] * N.shop.earns}`, '', at(sk), sk);
+  const win = S.pieces.find((p) => p.k === 'window'); if (win && b.view > 0.4) add(good, b.view * 11, `${l.sawN} people enjoyed the view`, '', [win.x + 2.5, 0], null);
+  if (b.clean > 0.85 && S.cleaners) add(good, 8, 'Spotless floors', '', mid, null);
+  if (l.missed === 0) add(good, 10, 'Nobody missed a plane', '', [HX + 2, 0], null); if (!good.length) add(good, 1, `${l.flown} people got away`, '', [HX + 2, 0], null);
+  bad.sort((p, q) => q.v - p.v); good.sort((p, q) => q.v - p.v); return { hurt: bad[0], helped: good[0], also: bad.slice(1, 3) };
+}
+
+// ---------- saving: the last morning or evening, plus what was done since. Loading replays it. ----------
+export const pack = (G) => ({ base: G.base, acts: G.acts, tick: G.day?.tick || 0, stride: STRIDE });
+// Saves say which version of the game made them. Each step brings one a version further, and never touches the original.
+// 1 to 2: gate lines out in the hall became lines of the same length inside their gate. 2 to 3: longer halls, so tiles are numbered differently, and lower prices.
+const GATELINE = /^gate\d+$/;
+export function modern(o) { // returns [the save as this version wants it, the version it was, how many gate lines moved]
+  const was = o?.base?.v, from = o?.stride || (was < 3 ? 48 : STRIDE); if (!(was >= 1 && was <= 3) || !Array.isArray(o.base.pieces) || !Array.isArray(o.acts)) return [o, was, 0]; let n = 0;
+  const list = (r) => (Array.isArray(r) ? r.map((t) => refile(t, from)) : []), fold = (gx, r) => (Array.isArray(r) && r.length ? (n++, gatePath(gx, r.length)) : []), rope = (gate, gx, r) => (was === 1 && gate ? fold(gx, r) : list(r));
+  if (was < 3 || from !== STRIDE) {
+    const b = o.base, base = { ...b, v: 3, main: list(b.main), fastRope: list(b.fastRope), litter: (Array.isArray(b.litter) ? b.litter : []).map(([t, v]) => [refile(t, from), v]), pieces: b.pieces.map((p) => (p?.rope ? { ...p, rope: rope(p.k === 'gate', p.x, p.rope) } : p)) };
+    const acts = o.acts.map((a) => ({ ...a, ...(a.tiles ? { tiles: rope(GATELINE.test(a.key), +String(a.key).slice(4), a.tiles) } : {}), ...(a.tile !== undefined ? { tile: refile(a.tile, from) } : {}), ...(was < 3 ? { old: 1 } : {}) }));
+    return [{ ...o, base, acts, stride: STRIDE }, was, n];
+  }
+  return [o, was, n];
+}
+function mend(S) { // a damaged save: staff that can't be, and lines that are missing
+  const whole = (v, lo, hi, or) => (Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : or); S.lanes = whole(S.lanes, 1, N.maxLanes, N.start.lanes); S.cleaners = whole(S.cleaners, 0, N.maxCleaners, 0);
+  for (const k of ['main', 'fastRope', 'litter']) if (!Array.isArray(S[k])) S[k] = []; S.pieces = S.pieces.filter((p) => KINDS[p?.k]); for (const p of S.pieces) if (p.k !== 'seats' && !Array.isArray(p.rope)) p.rope = []; return S;
+}
+export function unpack(save) {
+  const o = { ...modern(save)[0] }; if (!o.base || o.base.v !== 3 || !CHALLENGES[o.base.ch] || !Array.isArray(o.base.pieces) || !Array.isArray(o.acts)) return null; o.base = mend(copy(o.base)); if (check(o.base) && !settle(o.base)) return null;
+  const run = (acts, end) => { const G = open(copy(o.base)); for (const a of acts) { while (G.day && G.day.tick < a.t) step(G); act(G, a); } while (G.day && G.day.tick < end) step(G); return G; };
+  try { return run(o.acts, Math.min(o.tick, 4000)); } catch { try { return run([], 0); } catch { return null; } }
+}
+export { drawTo, linesOf, isFloor, DT };

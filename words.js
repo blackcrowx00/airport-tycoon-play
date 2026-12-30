@@ -1,0 +1,39 @@
+// What people think, what they carry, and what the loudspeaker says. The jokes live here.
+const BAGS = ['a full-size garden gnome', 'forty jars of jam', 'one very small backpack', 'three hats, all worn', 'a cello that has its own ticket', 'a suitcase held shut with tape', 'a cake for someone important', 'nine paperbacks', 'a lamp', 'a tuba', 'two left shoes', 'a neck pillow, worn since home', 'a houseplant named Gary', 'a bowling ball', 'every charger ever made', 'an inflatable flamingo, inflated', 'a rug, rolled', 'a kite', 'a sandwich from Tuesday', 'nothing at all, suspiciously'];
+const NAMES = ['Ada', 'Bo', 'Cleo', 'Dev', 'Edda', 'Finn', 'Gus', 'Hana', 'Ivo', 'June', 'Kofi', 'Lena', 'Milo', 'Nia', 'Otto', 'Pia', 'Quin', 'Rosa', 'Sami', 'Tess', 'Umar', 'Vera', 'Wes', 'Yuki', 'Zed'];
+const SAY = {
+  'sec-line': ['My belt is off. This is my life now.', 'I packed the liquids at the bottom. Of course I did.', 'This line has seen three birthdays.', 'If I tap my foot faster, the line moves faster.'],
+  'sec-open': ['Is this the line, or are we just friends now?', 'Nobody knows where this line ends. It may be me.'],
+  'sec-ok': ['Through already? I had a whole speech ready.', 'Shoes back on. Dignity soon.'], 'sec-slow': ['I aged in there.', 'I went in as a young person.'],
+  'no-food': ['I would eat this boarding pass.', 'Nothing to eat here. My stomach is giving a speech.'], 'rush-food': ['I want a sandwich, but there is no time.', 'The café is right there. So is my plane.'],
+  'no-wc': ['There has to be a bathroom somewhere.'], 'rush-wc': ['I need a bathroom, but I need my plane more.', 'I am walking like this for a reason.'],
+  'no-shop': ['I promised everyone a magnet. There is no shop.', 'No shop? What will I regret buying?'], 'rush-shop': ['I had plans for that shop.'],
+  shut: ['The bathroom is closed. I understand why.'], ate: ['A sandwich! I am a new person.', 'Coffee first, opinions later.', 'Crumbs are just luggage for later.'], bought: ['Nobody needs a third magnet. I do.', 'A snow globe of an airport. Perfect.', 'I came for gum. I left with a scarf.'],
+  'wc-ok': ['Clean bathroom. Five stars.', 'Now I can enjoy things again.'], 'wc-bad': ['I have seen things in there.', 'That bathroom needs a cleaner. And an apology.'],
+  view: ['Look at that. A whole plane.', 'I could watch them load bags all day.', 'Is that one mine? I love it already.'], jam: ['Excuse me. Sorry. Excuse me. Sorry.', 'We are one big slow person now.'],
+  full: ['The gate is full. I live in the hall now.', 'I can see my gate from here. It is very popular.'], stand: ['No seats. My bag is a chair now.', 'I am leaning on this wall in a casual way.'], quit: ['That line? No. I have my pride.', 'I gave up on that line. It never knew me.'], late: ['No time left. Go, go, go.', 'I should have left that line sooner.'],
+  sit: ['A good seat, a view of the gate. Bliss.', 'I will just rest my eyes. Not sleep. Rest.', 'Nobody take my seat. I am watching you.'], stroll: ['Plenty of time. I will walk like a tourist.', 'I love airports. Do not tell anyone.', 'Left foot, right foot, tiny wheels.'],
+  far: ['My gate is in another zip code.', 'Is that my gate, or the horizon?'], board: ['Window seat. I checked nine times.', 'Boarding! Everyone stands up at once.'], gateline: ['We all have seats. Why are we pushing?', 'I am group four. I have always been group four.'], aboard: ['Made it! Seat 7A, here I come.'], food: ['This line smells like lunch.', 'I know my order. I have known for years.'], shop: ['Only one thing. Maybe two.'],
+  miss: ['There it goes. Goodbye, plane.'],
+};
+export const PIECE_TIP = {
+  gate: 'More flights, so more people and money. Also more people at security. Has 8 seats and room for a line.', window: 'People love a view. Makes your stars rise.', bath: 'One fills up and gets dirty fast.', cafe: 'Feeds people and earns money. Draw it a line.', shop: 'Earns the most, from people with time to spare.', seats: 'For people who find no seat in their gate.',
+  long: 'Room for one more gate. A longer walk.', wide: 'People get past each other, and there is room for lines and seats. Best in a long or busy hall.',
+};
+const pick = (list, n) => list[Math.abs(n) % list.length];
+export const nameOf = (p) => pick(NAMES, p.look);
+export const bagOf = (p) => pick(BAGS, p.look >> 4);
+// One thought for a passenger, from what is happening to them right now.
+export function thought(p, S, d) {
+  if (p.st === 7) return pick(SAY.miss, p.look); if (p.st === 6) return pick(SAY.aboard, p.look);
+  const n = p.look >> 7; if (p.sayT > 0 && SAY[p.say]) return pick(SAY[p.say], n);
+  if (p.st === 1 || p.st === 2) { const k = p.line; if (k === 'main' || k === 'fast') return pick(SAY[!p.inR && p.st === 1 ? 'sec-open' : 'sec-line'], n); if (k.startsWith('gate')) return pick(SAY.gateline, n); return pick(SAY[k.startsWith('cafe') ? 'food' : k.startsWith('shop') ? 'shop' : 'rush-wc'], n); }
+  if (p.st === 3) return pick(SAY.sit, n); if (p.st === 4) return pick(p.out ? SAY.full : SAY.stand, n); if (p.st === 5) return pick(SAY.view, n);
+  if (p.goal?.line?.startsWith('gate')) return pick(SAY.board, n); if (p.lWalk > 8 && p.goal?.seat?.startsWith('gate')) return pick(SAY.far, n); return pick(SAY.stroll, n);
+}
+export const doing = (p) => p.st === 6 ? 'On board' : p.st === 7 ? `Missed the plane${p.why ? `. ${{ security: 'The security line took too long', jam: 'Stuck in a crowded hall', line: 'The café or shop line was slow', walk: 'The gate was too far', gate: 'The gate line was too slow' }[p.why]}` : ''}` : p.st === 1 ? { m: 'In line for security', f: 'In the Fast Lane line', g: 'In line to board', c: 'In line for food', s: 'In line at the shop', b: 'Waiting for the bathroom' }[p.line[0]] : p.st === 2 ? { m: 'Being checked', f: 'Being checked', g: 'Boarding', c: 'Ordering', s: 'Shopping', b: 'In the bathroom' }[p.line[0]] : p.st === 3 ? 'Sitting' : p.st === 4 ? (p.out ? 'Waiting in the hall, the gate is full' : 'Standing, no seat') : p.st === 5 ? 'Enjoying the view' : p.goal?.line ? { m: 'Off to security', f: 'Off to the Fast Lane', g: 'Off to board', c: 'Off to eat', s: 'Off to the shop', b: 'Off to the bathroom' }[p.goal.line[0]] : p.goal?.seat ? 'Looking for a seat' : 'Walking';
+const CALLS = [
+  'Would the owner of a full-size garden gnome please return to security.', 'Gate 2 passengers: your pilot has found the good coffee. Boarding soon.', 'Please do not feed the self-driving floor.', 'The person in seat 7A has already claimed both armrests.', 'A single shoe is waiting at security. It misses you.', 'Please keep your bags with you. They get lonely.',
+  'If you are hearing this, you are at an airport.', 'Lost: one houseplant. Answers to Gary.', 'Today\'s special is a sandwich. Yesterday\'s was too.', 'The moving walkway is out of order, because we do not have one.', 'Whoever is playing the tuba: thank you, but no.', 'Please stop asking the window which plane is yours.', 'Will the family with nine suitcases please pick a favorite.', 'The time is now. It was also now earlier.',
+];
+export const announcement = (n) => pick(CALLS, n);
