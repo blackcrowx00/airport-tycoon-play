@@ -2,7 +2,7 @@
 import { pack, unpack, modern } from './game.js';
 import { CHALLENGES } from './numbers.js';
 import { fresh, readIntro } from './intro.js';
-const KEY = 'airport-terminal-test-1';
+const KEY = 'airport-terminal-test-1', COPY = 'airport-seaside-saves-1'; // COPY: where the second copy of the game kept its own games (seaside/, for the flight on 2026-12-30)
 export const COUNTS = { starts: 'Challenges started', restarts: 'Tried again', won: 'Won', missed: 'Missed', days: 'Days played', builds: 'Things built', moves: 'Things moved', lines: 'Lines drawn', redraws: 'Lines redrawn', follows: 'Passengers followed', halls: 'Ticket halls built', bags: 'Bags checked', lows: 'Baggage levels built', loaded: 'Bags put on planes', leftBehind: 'Bags left behind', parks: 'Car parks built', parked: 'Cars parked', shuttles: 'Shuttles bought', rides: 'Shuttle rides', playOns: 'Played on after the end' };
 export const blank = () => ({ games: {}, best: {}, counts: Object.fromEntries(Object.keys(COUNTS).map((k) => [k, 0])), dates: [], tips: {}, moved: {}, offered: {}, intro: fresh(), sound: true });
 // A game saved in the middle of a day, or in the evening, is played again from the morning to get the day back. That takes time, so the start screen waits with it: `later` holds the save
@@ -19,11 +19,17 @@ export function read(text, later = false) {
   if (out.intro.on) { let G = null; const { slot } = out.intro; if (slot === 'practice') { try { G = unpack(o.games?.practice); } catch { /* start it again */ } if (G && G.S.ch === 'pebble') out.games.practice = G; } if (!out.games[slot]) out.intro.on = false; }
   return out;
 }
+// The second copy's games come over for levels that were never played here (the owner, 2027-01-01). Nothing that is here is overwritten, and the copy keeps its own. Says which levels came.
+export function fill(data, copy) {
+  const came = Object.keys(CHALLENGES).filter((ch) => !data.games[ch] && !data.best[ch] && (copy.games[ch] || copy.best[ch])); if (!came.length) return came;
+  for (const ch of came) for (const k of ['games', 'best', 'offered', 'moved']) if (copy[k][ch]) data[k][ch] = copy[k][ch];
+  if (!data.last && came.includes(copy.last)) data.last = copy.last; if (!data.intro.seen) data.intro = copy.intro.on && came.includes(copy.intro.slot) ? copy.intro : { ...copy.intro, on: false }; return came; // a guided day goes on where it was
+}
 export function openStore(get = () => globalThis.localStorage) {
-  let works = true;
+  let works = true, came = [];
   return {
-    get works() { return works; },
-    load(later = false) { try { const s = get(); s.setItem(KEY + '-try', '1'); s.removeItem(KEY + '-try'); return read(s.getItem(KEY), later); } catch { works = false; return blank(); } },
+    get works() { return works; }, get came() { return came; }, // came: levels whose game came from the second copy at this start
+    load(later = false) { try { const s = get(); s.setItem(KEY + '-try', '1'); s.removeItem(KEY + '-try'); const d = read(s.getItem(KEY), later); try { const copy = COPY && s.getItem(COPY); if (copy) came = fill(d, read(copy, later)); } catch { /* then without them */ } return d; } catch { works = false; return blank(); } },
     save(d) { try { get().setItem(KEY, JSON.stringify({ ...d, games: Object.fromEntries(Object.entries(d.games).map(([k, G]) => [k, G.later || pack(G)])) })); works = true; } catch { works = false; } return works; },
   };
 }
