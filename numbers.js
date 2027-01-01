@@ -65,44 +65,94 @@ export const N = {
   profitTen: 1200, // a day's profit that earns 10 of 10
 };
 export const CHALLENGES = {
-  // `level` and the days are said on the start screen, which lists the challenges in the order they have here: from easy to hard.
+  // `level` and the days are said on the start screen, which lists the challenges by `region` (see REGIONS below), and inside each in the order they have here: from easy to hard.
   pebble: {
-    name: 'Pebble Cove', kind: 'New', level: 'Easy', days: 8, seed: 11, L: 20, w: 4, money: 1500, appeal: 50, loan: 0,
+    name: 'Pebble Cove', region: 'coast', kind: 'New', level: 'Easy', days: 8, seed: 11, L: 20, w: 4, money: 1500, appeal: 50, loan: 0,
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['bath', 12], ['seats', 9, 2], ['seats', 19, 2]],
     story: 'A small town by the sea has a brand new terminal. Show that it can grow.',
     goal: { gates: 4, stars: 3, flown: 1250 },
   },
   // Small and quiet: two gates earn little, and the window stands where a gate could go.
   lobster: {
-    name: 'Lobster Point', kind: 'Small', level: 'Easy', days: 8, seed: 53, L: 20, w: 4, money: 1500, appeal: 50, loan: 0,
+    name: 'Lobster Point', region: 'coast', kind: 'Small', level: 'Easy', days: 8, seed: 53, L: 20, w: 4, money: 1500, appeal: 50, loan: 0,
     pieces: [['gate', 8], ['gate', 13], ['window', 23], ['bath', 12]],
     story: 'Two gates, one bathroom and a great view. Two gates earn little, so grow one step at a time.',
     goal: { gates: 4, stars: 3, flown: 1000 },
   },
+  // `region`: which part of the plan it is in (docs/LEVELS.md). `say`, for the evening's advice: with `least` gates open or fewer it never says to close one, and with `bath` it names the line at a bathroom when that is the slow one.
+  // Four gates that have all they need to fly, and nothing that earns. No new gate is asked for: the money is in the hall.
+  saltbox: {
+    name: 'Saltbox Landing', kind: 'Shabby', level: 'Easy', region: 'coast', days: 8, seed: 71, L: 25, w: 4, money: 500, appeal: 30, loan: 0,
+    pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['bath', 12, 0, { dirt: 0.6 }]],
+    story: 'Four gates, already open and rather shabby. Nobody ever added food. Feed people, clean up, and see how much four gates can earn.',
+    goal: { stars: 3.2, earn: 800 },
+  },
+  // Two gates can't pay for a hall this long. Only more gates can, and the far ones are a long walk away.
+  driftwood: {
+    name: 'Driftwood Sands', kind: 'Empty', level: 'Easy', region: 'coast', days: 8, seed: 79, L: 40, w: 4, money: 2500, appeal: 45, loan: 0,
+    pieces: [['gate', 8], ['gate', 13], ['bath', 12]],
+    story: 'A very long, very empty hall with two gates at the near end. All that floor costs money every day, so fill it.',
+    goal: { gates: 6, stars: 2.8, flown: 1300 }, path: [[1, 2], [2, 3], [6, 6]], fit: { bath: 2, cafe: 3, shop: 4, window: 5 }, say: { least: 2 },
+  },
   // The other way round: a full house from the start, with little money and two lanes. The stars can only be lost.
   ferry: {
-    name: 'Ferry Flats', kind: 'Busy', level: 'Medium', days: 8, seed: 59, L: 25, w: 4, money: 900, appeal: 95, loan: 0,
+    name: 'Ferry Flats', region: 'coast', kind: 'Busy', level: 'Medium', days: 8, seed: 59, L: 25, w: 4, money: 900, appeal: 95, loan: 0,
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['bath', 12]],
     story: 'The ferry stopped running, so planes are full from the very first day. Can your terminal take it?',
     goal: { gates: 5, stars: 3, flown: 1600 },
   },
+  // The first morning there is nothing to buy but seats and decorations, and not even a bathroom. Lines are free.
+  gull: {
+    name: 'Gull Rock', kind: 'Broke', level: 'Medium', region: 'coast', days: 12, seed: 73, L: 20, w: 4, money: 100, appeal: 30, loan: 0,
+    pieces: [['gate', 8], ['gate', 13], ['gate', 18]],
+    story: 'Three gates, no bathroom and hardly any money, but plenty of time. Drawing a line is free, so start there. Then buy one thing at a time.',
+    goal: { gates: 5, stars: 3 }, path: [[1, 3], [6, 3], [9, 4], [12, 5]], fit: { bath: 2, cafe: 3, shop: 4, window: 5 }, say: { least: 3 },
+  },
+  // The wall across from the gates is full of cafés and shops. A bathroom fits only where one of them goes, or in a longer hall.
+  anchor: {
+    name: 'Anchor Street', kind: 'Crowded', level: 'Medium', region: 'coast', days: 8, seed: 83, L: 35, w: 4, money: 700, appeal: 30, loan: 0,
+    pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['gate', 28], ['gate', 33], ['cafe', 8], ['shop', 12], ['bath', 16], ['shop', 20], ['cafe', 23], ['shop', 27], ['cafe', 30], ['shop', 34], ['shop', 38]],
+    story: 'Six gates share one bathroom, and people have noticed. The wall is full of cafés and shops, so something has to make room.',
+    goal: { gates: 6, stars: 3 }, path: [[1, 6]], fit: { bath: 1.5 }, say: { least: 6, bath: true },
+  },
   last: {
-    name: 'Last Call', kind: 'Failing', level: 'Medium', days: 4, seed: 23, L: 50, w: 4, money: 1200, appeal: 39, loan: 150,
+    name: 'Last Call', region: 'dust', kind: 'Failing', level: 'Medium', days: 4, seed: 23, L: 50, w: 4, money: 1200, appeal: 39, loan: 150,
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['gate', 28], ['gate', 33], ['gate', 38], ['gate', 43], ['gate', 48], ['bath', 24]],
     story: 'Too many gates, one bathroom, nothing to eat and a loan to repay. Save it.',
     goal: { stars: 3, profitDays: [3, 4] },
   },
   // Every place on the runway wall is taken, and the loan eats more than the three gates bring in.
   creek: {
-    name: 'Thirsty Creek', kind: 'In debt', level: 'Medium', days: 12, seed: 61, L: 15, w: 4, money: 2000, appeal: 50, loan: 400,
+    name: 'Thirsty Creek', region: 'dust', kind: 'In debt', level: 'Medium', days: 12, seed: 61, L: 15, w: 4, money: 2000, appeal: 50, loan: 400,
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['bath', 12]],
     story: 'A tiny hall, nothing to drink and a very large loan. The bank takes $400 every day, so make each dollar count.',
     goal: { gates: 4, stars: 3.2, profitDays: [11, 12] },
   },
+  // All six places on the runway wall are taken, four of them by windows. People love them, and stars are what is asked for.
+  lighthouse: {
+    name: 'Lighthouse Reach', kind: 'Pretty', level: 'Medium', region: 'coast', days: 12, seed: 89, L: 30, w: 4, money: 1000, appeal: 55, loan: 0,
+    pieces: [['gate', 8], ['gate', 13], ['window', 18], ['window', 23], ['window', 28], ['window', 33], ['bath', 12]],
+    story: 'Nearly all the runway wall is windows. Lovely, but where do the gates go? Sell a window and its place is free. Just don\'t sell them all.',
+    goal: { gates: 5, stars: 3.3 }, path: [[1, 2], [3, 3], [6, 4], [10, 5]], fit: { bath: 2, cafe: 3, shop: 4, window: 5 }, say: { least: 2, sell: 'window' },
+  },
+  // Rent and no checks: an airport that is doing fine, until what it costs each day goes up twice.
+  tide: {
+    name: 'Turning Tide', kind: 'Rent', level: 'Medium', region: 'coast', days: 12, seed: 97, L: 25, w: 4, money: 1000, appeal: 60, loan: 0, rent: [0, 350, 700],
+    pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['cafe', 9], ['bath', 15], ['shop', 22]],
+    story: 'Four gates, a café, a shop, and a first year that is free. Then the rent arrives: $350 a day in year 2, and $700 a day in year 3. Be ready for it.',
+    goal: { gates: 6, stars: 3, profitDays: [11, 12] }, path: [[1, 4], [4, 5], [9, 6]], fit: { bath: 2, cafe: 3, shop: 4, window: 5 }, say: { least: 4 },
+  },
+  // The largest one on the coast. The hall is as wide as it gets, so a longer one costs more.
+  harbor: {
+    name: 'Harbor Grand', kind: 'Big', level: 'Medium', region: 'coast', days: 12, seed: 101, L: 30, w: 6, money: 2000, appeal: 50, loan: 0,
+    pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['bath', 14], ['cafe', 20]],
+    story: 'The biggest town on the coast wants a terminal to match. The hall is wide, so there is room on the floor. But making it longer costs more here, and so does every day.',
+    goal: { gates: 7, stars: 3, flown: 2700 }, path: [[1, 4], [6, 5], [12, 7]], fit: { bath: 2, cafe: 3, shop: 4, window: 5 }, say: { least: 4 },
+  },
   // Made for large terminals. `rent`: what the city asks each day, by year; the last one goes on. `checks`: on these evenings the airline looks at the same things a goal can ask for, and pays if they are all there.
   // `at`: upgrades that are offered earlier here than in `UPGRADES`. `after`: a good one to play first. Nothing is ever locked. `tail`: the color of the airline's planes.
   wings: {
-    name: 'New Wings', kind: 'Trial', level: 'Hard', after: 'pebble', days: 16, seed: 37, L: 30, w: 4, money: 2000, appeal: 45, loan: 0, rent: [0, 550, 1100, 1650],
+    name: 'New Wings', region: 'plains', kind: 'Trial', level: 'Hard', after: 'pebble', days: 16, seed: 37, L: 30, w: 4, money: 2000, appeal: 45, loan: 0, rent: [0, 550, 1100, 1650],
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['bath', 14]],
     story: 'Kettle City wants a new terminal for a new airline, Marigold Air. You get a bare hall to try it out in. The first year has no rent. After that, it goes up every year.',
     checks: [{ day: 4, gates: 5, pay: 1000 }, { day: 8, stars: 3, pay: 1250 }, { day: 12, flown: 3600, pay: 1500 }],
@@ -111,7 +161,7 @@ export const CHALLENGES = {
   },
   // A big old airport with everything there and everything set up wrongly. `given`: how it is on the first morning, on top of `pieces`. Lines and belts are lists of [x, y]; the belts go from corner to corner, in tiles of the floor below. `litter`: how dirty the floor is, 0 to 1. The upgrades say only what differs from new.
   muddle: {
-    name: 'Grand Muddle', kind: 'Rescue', level: 'Hard', after: 'pebble', days: 10, seed: 41, L: 50, w: 4, money: 2000, appeal: 34, loan: 1200,
+    name: 'Grand Muddle', region: 'quarter', kind: 'Rescue', level: 'Hard', after: 'pebble', days: 10, seed: 41, L: 50, w: 4, money: 2000, appeal: 34, loan: 1200,
     pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['gate', 28], ['gate', 33], ['gate', 38], ['gate', 43], ['gate', 48, 0, { shut: true }], ['gate', 53, 0, { shut: true }], ['bath', 40, 0, { dirt: 0.6 }], ['cafe', 14], ['cafe', 46], ['shop', 30], ['seats', 11, 1], ['seats', 11, 2]],
     given: {
       lanes: 2, cleaners: 0, fast: true, main: [[4, 1], [4, 0]], litter: 0.5, flown: 0, bags: 0,
@@ -127,11 +177,18 @@ export const CHALLENGES = {
   },
   // A protected building. `keep`: this piece stays where it is, and can't be sold. A fountain and an old clock always stay. The shops leave gaps of 3 tiles between them, and a café or bathroom needs 4.
   marble: {
-    name: 'Marble Hall', kind: 'Protected', level: 'Hard', after: 'pebble', days: 12, seed: 67, L: 35, w: 4, money: 2200, appeal: 42, loan: 0,
+    name: 'Marble Hall', region: 'quarter', kind: 'Protected', level: 'Hard', after: 'pebble', days: 12, seed: 67, L: 35, w: 4, money: 2200, appeal: 42, loan: 0,
     pieces: [['gate', 8], ['gate', 18], ['gate', 23], ['window', 13, 0, { keep: true }], ['window', 28, 0, { keep: true }], ['shop', 11, 0, { keep: true }], ['shop', 17, 0, { keep: true }], ['shop', 23, 0, { keep: true }], ['shop', 29, 0, { keep: true }], ['bath', 34], ['fountain', 15, 1], ['clock', 25, 2]],
     story: 'Marble Hall is older than flying, and it is protected. Its shops, its windows, a fountain and a big clock stay where they are. Fit a working airport around them.',
     goal: { gates: 6, stars: 3 },
   },
+};
+// Where the levels are, in the order of the start screen. Each challenge names its `region`. A region without any is not shown.
+export const REGIONS = {
+  coast: { name: 'Harbor Coast', line: 'First steps' },
+  dust: { name: 'Dust Country', line: 'Money trouble' },
+  plains: { name: 'Kettle Plains', line: 'Very big terminals' },
+  quarter: { name: 'Old Quarter', line: 'Grand old terminals' },
 };
 // Upgrades that open during a game. `at`: what it takes to be offered one. `start`: how it looks when it is new. They live in `S.ups`, and in `S.pend` until the morning.
 export const UPGRADES = {

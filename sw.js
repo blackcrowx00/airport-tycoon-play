@@ -3,7 +3,7 @@
 // A version is stored whole and checked file by file, or not at all. A new one waits until no page has the game open, or
 // until the player asks for it on the start screen, so two versions never mix. Saves live elsewhere and are never touched.
 // <list>
-const VERSION = '11eb6e3fcef52df3';
+const VERSION = 'd8760679a6e0a391';
 const FILES = {
   'art/boards.webp': '95aecf013a000041',
   'art/corner.js': '60ed417284a95f83',
@@ -31,19 +31,19 @@ const FILES = {
   'extras.js': 'b0470bd24f583446',
   'fonts/OpenDyslexic-OFL.txt': '797cb441b593b332',
   'fonts/opendyslexic-latin-400-normal.woff2': 'f007004af3cda5d8',
-  'game.js': '057dbe30395c6e36',
+  'game.js': '368601123b7e24b4',
   'gateline.js': 'dccafc22fd352d49',
   'icons/icon-180.png': '8537d3645785ed66',
   'icons/icon-192.png': 'ecf55318ed68aeb0',
   'icons/icon-512.png': '44a4bad43e187acf',
   'icons/maskable-512.webp': '4a641608cab50c4e',
-  'index.html': '878e9fbc69b9e54c',
+  'index.html': '31e37cb1491c5244',
   'intro.js': '72046e61ce47fd09',
   'life.js': 'c1297161e74787e2',
-  'main.js': '0112cddaf077f902',
+  'main.js': '4bbad0504f96f193',
   'manifest.webmanifest': '9933c33c84e7cf4b',
   'marks.js': 'a44b63799d00f6b8',
-  'numbers.js': '6680a18eee5d9718',
+  'numbers.js': 'c4a34ddd36848684',
   'offline.js': '681e73a34fd1ef56',
   'pace.js': '606b128a210cb534',
   'paint.js': '7785d4e61b61d3a7',
@@ -51,9 +51,10 @@ const FILES = {
   'parking.js': '551afe8b2477d4d5',
   'place.js': 'b40bab79c74b08c3',
   'planes.js': 'bbe67f86047f69b7',
+  'regions.js': 'c097f252dcc51fb9',
   'render.js': '1a9b1f1f584351a6',
   'rng.js': '4e77c1e2cc3844c8',
-  'saves.js': '359333d9dcb27f69',
+  'saves.js': '6055120e827a33d9',
   'settings.js': 'b064706bc205080e',
   'signs.js': '622e10e3beefcf15',
   'sim.js': '7bd631ce0c35d30f',

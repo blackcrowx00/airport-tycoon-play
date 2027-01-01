@@ -29,7 +29,11 @@ export function openStore(get = () => globalThis.localStorage) {
   let works = true, came = [];
   return {
     get works() { return works; }, get came() { return came; }, // came: levels whose game came from the second copy at this start
-    load(later = false) { try { const s = get(); s.setItem(KEY + '-try', '1'); s.removeItem(KEY + '-try'); const d = read(s.getItem(KEY), later); try { const copy = COPY && s.getItem(COPY); if (copy) came = fill(d, read(copy, later)); } catch { /* then without them */ } return d; } catch { works = false; return blank(); } },
+    load(later = false) { // the games first, and only then a small try at writing: on a device that is full they can still be read, and a blank start would be written over them by the next save that fits
+      let s, d; try { s = get(); d = read(s.getItem(KEY), later); } catch { works = false; return blank(); }
+      try { const copy = COPY && s.getItem(COPY); if (copy) came = fill(d, read(copy, later)); } catch { /* then without them */ }
+      try { s.setItem(KEY + '-try', '1'); s.removeItem(KEY + '-try'); } catch { works = false; } return d;
+    },
     save(d) { try { get().setItem(KEY, JSON.stringify({ ...d, games: Object.fromEntries(Object.entries(d.games).map(([k, G]) => [k, G.later || pack(G)])) })); works = true; } catch { works = false; } return works; },
   };
 }
