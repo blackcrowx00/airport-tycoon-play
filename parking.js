@@ -233,7 +233,7 @@ export function tickOutside(S, o, early = false) {
   for (const h of o.home) { h.px = h.x; h.py = h.y; if (go(h, 2.3)) { h.done = true; if (h.car.st === PARKED) leaveSpace(o, h.car); } } o.home = o.home.filter((h) => !h.done); if (o.cars.some((c) => c.st === -1)) o.cars = o.cars.filter((c) => c.st !== -1);
   for (const p of o.people) if (p.st === WALKING) { if (go(p, p.pace)) { if (p.mode === 'far' && p.wait === 0 && p.x < -20) { p.st = LINE; p.wait = DT; o.q.push(p); } else reach(o, p); } } else if (p.st === TOWN) { p.timer -= DT; if (p.timer <= 0) { p.st = WALKING; p.x = p.px = -1; p.y = p.py = 19; p.path = toDoor(p, [-0.9, 8]); } }
   shuttles(S, o);
-  while (o.nextDep < o.byDep.length && o.byDep[o.nextDep].dep <= t) { const p = o.byDep[o.nextDep++]; if (p.st < IN) giveUp(o, p); }
+  if (o.sky) { for (const p of o.byDep) if (p.st < IN && p.dep <= t) giveUp(o, p); } /* with a control tower planes don't leave in order */ else while (o.nextDep < o.byDep.length && o.byDep[o.nextDep].dep <= t) { const p = o.byDep[o.nextDep++]; if (p.st < IN) giveUp(o, p); }
   const l = o.log; l.mostNear = Math.max(l.mostNear, used); l.mostFar = Math.max(l.mostFar, farUsed); if (o.kerbQ.length > 2) l.kerbJam += DT; o.halted = o.road.reduce((n, c) => n + !c.moving, 0); if (o.halted > 2) l.road += DT; if (near && lotOn(S) && used >= near) l.fullFor += DT;
   if (o.want === 0 && busOn(S)) refitOutside(S, o); return o;
 }
@@ -297,7 +297,7 @@ export function cardOutside(S, k, o = null) {
 }
 
 // ---------- joining: the game's own day `d` (from makeDay in sim.js) ----------
-export function joinDay(S, d) { if (!outsideOn(S)) return null; const who = d.people.slice(); who.forEach((p, i) => { p.oid = i; }); const o = makeOutside(S, who.map((p) => ({ at: p.at, dep: d.flights[p.f].dep - N.boardClose }))); o.who = who; d.out = o; return o; }
+export function joinDay(S, d) { if (!outsideOn(S)) return null; const who = d.people.slice(); who.forEach((p, i) => { p.oid = i; }); const o = makeOutside(S, who.map((p) => ({ at: p.at, dep: d.flights[p.f].dep - N.boardClose }))); o.who = who; o.sky = !!d.air; d.out = o; return o; }
 // Call this first in every tick, with the time that tick will have. It puts whoever reaches the door at the front of the game's own list, which then lets them in as always.
 export function stepJoined(S, d, t) {
   const o = d.out; tickOutside(S, o); const list = d.people, front = (p, i) => { const j = list.indexOf(p, i); if (j < 0) return false; const q = list[i]; list[i] = p; list[j] = q; p.id = i; q.id = j; return true; };

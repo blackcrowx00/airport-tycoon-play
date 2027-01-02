@@ -31,6 +31,12 @@ export const N = {
     gate: { name: 'Ads for one gate', price: 70, days: 3, fill: 0.4 },
     free: { name: 'Free drinks', price: 90, days: 2, food: 0.3, pays: 0.4, lift: 0.8, liftAt: 0.25 },
   },
+  // The control tower (tower.js): one runway, one plane at a time. `gap`: seconds each plane takes it, by the number of gates with flights that day (0, 1, 2 and so on), because in a big airport planes follow closer together.
+  // Careful with `gap`: a tenth of a second more and twice as many planes are late (`node tools/tower-bots.js runway` shows it). Fog would add to it for a while.
+  // `drift`: planes come in this much before or after their time, and one in a few (`odd`) is `oddBy` later still. `turn`: from landing to leaving, at least. `clear`: a gate is free this long after a plane left it. `grace`: up to here a plane is on time.
+  // `board`: how many planes the card shows, `look`: how far ahead, and from `red` on the button for it turns red: that many people or more would be helped by another order. `fee`: for each plane on time.
+  // `ease`: points when no plane is late, less `slope` for each second the average person was held up (`most` for one plane), down to `worst`. `trust`: none when this share of the planes was on time, all of it from the second on. It starts at `start`, and brings planes that are up to `more` fuller.
+  tower: { gap: [4, 4, 4, 4, 4, 3.8, 3.4, 3, 2.6, 2.3, 2.1, 1.8, 1.7], drift: [-7, 7], odd: 0.12, oddBy: 5, turn: 22, clear: 5, grace: 5, board: 6, look: 20, red: 20, fee: 14, ease: { best: 0.8, slope: 0.35, worst: 2.5 }, most: 40, trust: [0.6, 0.95], start: 0.5, more: 0.06 },
   muddle: 1.9, // gates, cafes and shops: service slows by this while people crowd around outside the line
   hurry: 0.25, hurryFrom: 0.4, swamp: 1.55, // security: staff work this much faster once the line is full, from this full on. With people outside the line it gets slower, up to this much
   slowDay: 0.95, // the forecast calls security fine only if it also copes when the staff are this much slower
@@ -149,6 +155,15 @@ export const CHALLENGES = {
     story: 'The biggest town on the coast wants a terminal to match. The hall is wide, so there is room on the floor. But making it longer costs more here, and so does every day.',
     goal: { gates: 7, stars: 3, flown: 2700 }, path: [[1, 4], [6, 5], [12, 7]], fit: { bath: 2, cafe: 3, shop: 4, window: 5 }, say: { least: 4 },
   },
+  // A working airport with a control tower, to try that at once. `starts`: what is there on the first morning, as with `given` below, but in good order. `lines`: the line at each of these, as [steps along the wall from it, y].
+  // `saved`: how many fewer planes are late than if nobody had tapped (tower.js), counted from day 1. `fixed`: the tower keeps its one rule until the level is over, so only taps count, and no rule makes the goal easier or harder. `slow`: seconds more for each plane, so tapping just anything hardly ever wins: run `node tools/tower-bots.js bluff`.
+  bluff: {
+    name: 'Beacon Bluff', kind: 'Tower', level: 'Medium', region: 'plains', days: 4, seed: 91, L: 45, w: 5, money: 400, appeal: 62, loan: 0,
+    pieces: [['gate', 8], ['gate', 13], ['gate', 18], ['gate', 23], ['gate', 28], ['gate', 33], ['gate', 38], ['gate', 43], ['gate', 48], ['bath', 12], ['bath', 19], ['bath', 26], ['bath', 33], ['bath', 40], ['cafe', 8], ['cafe', 44], ['shop', 16], ['shop', 23], ['shop', 30], ['shop', 37]],
+    starts: { lanes: 5, cleaners: 3, fast: true, main: [[4, 1], [4, 0], [3, 0], [3, 1], [3, 2], [3, 3], [3, 4], [2, 4], [2, 3], [2, 2], [2, 1], [2, 0], [1, 0], [1, 1], [1, 2], [0, 2]], lines: { gate: [[3, -4], [4, -4], [4, -3], [3, -3]], cafe: [[1, 4], [2, 4]], shop: [[1, 4], [1, 3]] }, ups: { tower: { days: 1, rule: 'leave', fixed: true, slow: 0.2 } } },
+    story: 'Nine gates, one slow runway, and a control tower of your own. Here leaving goes before landing, and some planes will be late. Send the right ones first and save 7 of them in four days.',
+    goal: { saved: 7 },
+  },
   // Made for large terminals. `rent`: what the city asks each day, by year; the last one goes on. `checks`: on these evenings the airline looks at the same things a goal can ask for, and pays if they are all there.
   // `at`: upgrades that are offered earlier here than in `UPGRADES`. `after`: a good one to play first. Nothing is ever locked. `tail`: the color of the airline's planes.
   wings: {
@@ -244,8 +259,9 @@ export const BAGGAGE = {
 };
 // In the order they are offered.
 UPGRADES.parking = PARK.ups.parking; UPGRADES.baggage = BAGGAGE.upgrade; UPGRADES.shuttle = PARK.ups.shuttle;
+UPGRADES.tower = { name: 'Control tower', at: { flown: 2000 }, price: 900, day: 140, start: { days: 0, trust: N.tower.start, rule: 'come' } };
 // Everything a game offers one day, with a note in the morning, in this order. A lounge is no upgrade: it is a room like a café, and there can be more than one.
-export const OFFERS = ['tickets', 'parking', 'baggage', 'lounge', 'shuttle'];
+export const OFFERS = ['tickets', 'parking', 'baggage', 'lounge', 'shuttle', 'tower'];
 // The list of today, where everybody is, and the ribbons (today.js). None of this changes a day, stars or money.
 export const TODAY = {
   look: 5, grow: 1.03, // steps between two looks at the lines, the litter and the other floors. The people are counted four times as rarely, and only when there are `grow` times as many as at the fullest moment so far

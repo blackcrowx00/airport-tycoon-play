@@ -1,4 +1,5 @@
 // What people think, what they carry, and what the loudspeaker says. The jokes live here.
+import { N } from './numbers.js';
 const BAGS = ['a full-size garden gnome', 'forty jars of jam', 'one very small backpack', 'three hats, all worn', 'a cello that has its own ticket', 'a suitcase held shut with tape', 'a cake for someone important', 'nine paperbacks', 'a lamp', 'a tuba', 'two left shoes', 'a neck pillow, worn since home', 'a houseplant named Gary', 'a bowling ball', 'every charger ever made', 'an inflatable flamingo, inflated', 'a rug, rolled', 'a kite', 'a sandwich from Tuesday', 'nothing at all, suspiciously'];
 const NAMES = ['Ada', 'Bo', 'Cleo', 'Dev', 'Edda', 'Finn', 'Gus', 'Hana', 'Ivo', 'June', 'Kofi', 'Lena', 'Milo', 'Nia', 'Otto', 'Pia', 'Quin', 'Rosa', 'Sami', 'Tess', 'Umar', 'Vera', 'Wes', 'Yuki', 'Zed'];
 const SAY = {
@@ -34,6 +35,10 @@ export const CARDS = {
   lounge: { first: (n) => `Fly ${n} people`, unit: 'Flown', so: 'people flown', news: 'You can build a lounge now.', pages: [
     { title: 'A lounge', lead: 'A quiet room with soft chairs, food and a bathroom. Guests pay to get in, and you set the price.', rows: [['lounge', 'Guests are happy, so your stars rise. They leave more seats at the gates.'], ['fast', 'People in the Fast Lane pay the most. People with a long wait pay more, too.'], ['main', 'Only 20 fit. Too cheap and it is full, too dear and it is empty.']], last: 'It is big and costs money every day, and guests buy less in cafés and shops. It pays off from about 6 gates. You can win without it.' },
   ] },
+  tower: { first: (n) => `Fly ${n} people`, unit: 'Flown', so: 'people flown', start: 'It', news: 'You can build a control tower now.', pages: [
+    { title: 'A control tower', lead: 'So far somebody far away sent your planes, and they were never late. With your own tower, you say who goes first.', there: 'There is one runway. You say which plane goes first. The others wait, and some may be late.', rows: [['coin', `Airlines pay $${N.tower.fee} for every plane that leaves on time.`], ['tower', 'People hear about it. Planes get fuller, and your stars rise.'], ['gate', 'But planes can be late now. No fee, cross people, and a full gate.']], last: 'A big airport earns its price back in about four days. You never need it to win.' },
+    { title: 'One runway', lead: 'Each plane lands, waits at its gate, and leaves. One plane uses the runway at a time.', rows: [['tower', 'Tap a plane and it goes first. Tap it again to take that back.'], ['gate', 'A plane can only land when its gate is empty. So let the old one leave.'], ['long', 'Red with a "!" means: a tap here saves a late plane. Take your time, and pause if you like.']], last: 'You don\'t have to send every plane. A rule sends all the others.' },
+  ] },
   baggage: { first: (n) => `Take ${n} bags in the ticket hall`, unit: 'Bags', so: 'bags taken', start: 'It stays closed until you open it, and then it', news: 'You can build a baggage level now.', pages: [
     { title: 'A baggage level', lead: 'Under the terminal, bags go from the ticket hall to their planes. You draw the belts.', rows: [['baggage', 'Bags come down, and a machine checks each one'], ['gate', 'Draw a belt from the machine to each gate'], ['shop', 'Every bag on time earns money and makes people happy']], last: 'Bags that miss the plane cost money and stars.' },
     { title: 'Two floors, one clock', lead: 'The day goes on upstairs while you are below. Pause works on both floors.', rows: [['long', 'Belts bring the bags to their gates. Handlers load the planes'], ['baggage', 'Carts take odd bags, and bags for gates with no belt'], ['bath', 'A sign tells you when the other floor needs you']], last: 'It stays closed until you open it. Until then an outside crew carries the bags.' },
@@ -48,6 +53,7 @@ Object.assign(SAY, {
   fountain: ['I made a wish. It was about legroom.', 'Splashing. Now I need a bathroom.'], clock: ['That clock has seen a lot of late people.', 'It ticks louder when I am late.'],
 });
 export const PIECE_TIP = {
+  tower: 'You say which plane uses the runway first. Airlines pay for planes on time, and more people come. But planes can be late now.',
   cart: 'A small café on the floor. One person at a time, but quick. Needs no wall. Draw it a line.', plant: 'For people who pass no big window. Ten plants do no more than one.', flowers: 'People like them more than a plant. A big window is still better.', statue: 'People like it the most of the three. Put it where many walk by.',
   fountain: 'People like to look at it.', clock: 'People like to look at it.',
   parking: 'More people come, and many drive. They pay to park and walk in. A full car park makes them late.',

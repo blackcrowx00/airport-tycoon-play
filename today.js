@@ -35,8 +35,8 @@ function during(st, t, id, on, off, make, atOnce = false) {
 const spotOf = (l) => (l.k === 'main' || l.k === 'fast' ? [3, Y(l.front)] : COUNTERS[l.k] ? [-5, 4] : l.k === 'gate' ? [l.x + 2.5, 0] : l.k === 'cart' ? [l.x + 1, l.p.y + 0.5] : [l.x + 2, Y(l.front)]);
 export function watchDay(S, d, st) { // after every step
   const t = d.t;
-  for (; d.flights[st.f]?.left; st.f++) { // a plane has left: who is missing, and why
-    const f = d.flights[st.f], why = {}; let n = 0; for (const p of d.people) if (p.f === f.i && p.st === GONE) { n++; if (p.why) why[p.why] = (why[p.why] || 0) + 1; } const no = gateNos(S).indexOf(f.g) + 1;
+  const gone = d.air ? d.air.gone : d.flights; for (; gone[st.f]?.left; st.f++) { // a plane has left: who is missing, and why
+    const f = gone[st.f], why = {}; let n = 0; for (const p of d.people) if (p.f === f.i && p.st === GONE) { n++; if (p.why) why[p.why] = (why[p.why] || 0) + 1; } const no = gateNos(S).indexOf(f.g) + 1;
     if (n) add(st, `off ${f.i}`, { k: 'off', t: r1(t), n, no, w: f.w + 1, why: Object.keys(why).sort((a, b) => why[b] - why[a])[0] || null, x: f.g + 2.5, y: -1, key: `gate${f.g}` });
     const r = st.rush[f.w]; r.n += f.in; r.missed += n; if (++r.left === r.all && !r.missed && r.n) add(st, `rush ${f.w}`, { k: 'rush', t: r1(t), n: r.n, no: f.w + 1 });
   }

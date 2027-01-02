@@ -3,6 +3,7 @@ import { N, UPGRADES } from './numbers.js';
 import { makeRng } from './rng.js';
 import { moreComing, joinDay, stepJoined } from './parking.js';
 import { dropBag } from './baggage.js';
+import { fuller, towerOn, openSky, fly, GONE as FLOWN } from './tower.js';
 import { adFill, freeDrinks, mealPays, prettyIn, notice, niceOf } from './extras.js';
 import { makeWorld, field, standing, nooks, walled, T, X, Y, HX, SIZE, STRIDE, ROWS, DEEP, KINDS, ends, lounges, DOOR, LANES, FASTROW, COUNTERS, CHUTE, TW, XM, DY, tix, keyOf } from './world.js';
 
@@ -16,7 +17,7 @@ const hallTime = (help, k) => N[k].time * (help ? N.helper.quick : 1);
 export const hallOn = (S) => !!tix(S) && !tix(S).shut; // people with bags come only while the ticket hall is open
 export const wordOf = (S) => Math.min(1, N.tickets.word[0] + N.tickets.word[1] * tix(S).days); // how many know about it by now, 0 to 1
 const late = (S) => (tix(S) ? N.tickets.shift : 0); // how much later planes leave when there is a hall to walk through
-export const fillOf = (S, wave, g) => clamp((N.fillLow + (N.fillHigh - N.fillLow) * S.appeal / 100) * N.waves[wave].fill + (S.adsToday ? N.adsFill : 0) + adFill(S, g) + (hallOn(S) ? N.tickets.fill * wordOf(S) : 0) + moreComing(S), 0, 1);
+export const fillOf = (S, wave, g) => clamp((N.fillLow + (N.fillHigh - N.fillLow) * S.appeal / 100) * N.waves[wave].fill + (S.adsToday ? N.adsFill : 0) + adFill(S, g) + (hallOn(S) ? N.tickets.fill * wordOf(S) : 0) + moreComing(S) + fuller(S), 0, 1);
 
 export const gapOf = (wave, gates) => N.waves[wave].gap * Math.min(1, N.spread / Math.max(1, gates - 1)); // seconds between one gate's plane and the next
 export const sooner = (gx) => Math.max(0, gx + 2 - HX - N.farFrom) / N.farPace;
@@ -42,6 +43,7 @@ export function makeDay(S, only = false) { // `only`: just who flies and when th
   }
   d.people.sort((a, b) => a.at - b.at || a.f - b.f || a.look - b.look); d.people.forEach((p, i) => { p.id = i; }); if (only) return d;
   d.end = Math.max(...N.waves.map((w) => w.at)) + 24 + late(S); if (d.flights.length) d.end = d.flights.at(-1).dep + 5;
+  if (towerOn(S)) d.air = openSky(S, d.flights);
   refit(S, d);
   for (const l of d.w.lines) if (l.k === 'bath') d.rt[l.key].dirt = l.p.dirt || 0;
   setCleaners(S, d); joinDay(S, d);
@@ -280,9 +282,18 @@ function runCleaner(S, d, c) {
   }
 }
 
+// ---------- planes, with a control tower ----------
+// Without one, every plane leaves at `dep`. With one, `dep` is the earliest it can leave: it moves on while the plane is still in the air, and everybody goes by it. `off` is when it left.
+function runSky(S, d) {
+  const t = d.t, f = fly(d.flights, d.air, t); if (d.low) for (const q of d.flights) { const b = d.low.flights[q.i]; b.open = q.land === null ? Infinity : q.land + 2; if (b.dep !== q.dep) { b.dep = q.dep; for (const o of d.low.live) if (o.f === q.i) o.dep = q.dep; } }
+  if (d.out) for (const p of d.out.people) p.dep = d.flights[d.out.who[p.id].f].dep - N.boardClose;
+  if (f?.sky === FLOWN && f.off - f.due <= N.tower.grace) event(d, { k: 'cash', x: f.g + 2.5, y: -DEEP - 3, n: N.tower.fee, fee: true });
+  d.end = Math.max(d.end, d.air.gone.length < d.flights.length ? t + 5 : d.air.gone.at(-1).off + 5);
+}
+
 // ---------- one step ----------
 export function tick(S, d) {
-  if (d.over) return; d.tick++; d.t = d.tick * DT; const t = d.t; if (d.out) stepJoined(S, d, t);
+  if (d.over) return; d.tick++; d.t = d.tick * DT; const t = d.t; if (d.air) runSky(S, d); if (d.out) stepJoined(S, d, t);
   while (d.next < d.people.length && d.people[d.next].at <= t) { const p = d.people[d.next++]; p.x = p.px = d.lo - 0.8; p.y = p.py = 4 + p.oy + (d.lo ? p.look % 2 : 0); p.tx = d.lo + 0.5; p.ty = p.y; decide(S, d, p); }
   d.crowd.fill(0); d.flow.fill(0); let inside = 0;
   for (let i = d.first || 0; i < d.next; i++) { const p = d.people[i]; if (p.st >= ABOARD) { if (i === (d.first || 0)) d.first = i + 1; continue; } inside++;
@@ -305,11 +316,11 @@ export function tick(S, d) {
   for (const l of d.w.lines) runLine(S, d, l);
   for (const c of d.cleaners) runCleaner(S, d, c);
   let any = false;
-  for (const f of d.flights) if (!f.left) { if (t < f.dep - N.boardClose) { any = true; break; } if (!f.shut) { f.shut = true;
+  for (const f of d.flights) if (!f.left) { if (t < f.dep - N.boardClose) { any = true; if (d.air) continue; /* not in order then */ break; } if (!f.shut) { f.shut = true;
     for (let i = 0; i < d.next; i++) { const p = d.people[i]; if (p.f !== f.i || p.st >= ABOARD || (p.st === SERVED && p.line === 'gate' + p.g)) continue;
       const c = causeOf(p); d.log.missed++; d.log.why[c] = (d.log.why[c] || 0) + 1; (d.missedAt ||= []).push([Math.round(p.x), Math.round(p.y), c]); tally(d, p); event(d, { k: 'miss', x: p.x, y: p.y, why: c, p: p.id });
       leaveSeat(d, p); if (p.line) { const r = d.rt[p.line]; const k = r.q.indexOf(p); if (k >= 0) r.q.splice(k, 1); const b = r.busy.indexOf(p); if (b >= 0) r.busy[b] = null; } p.st = GONE; p.why = c; } }
-    if (t >= f.dep) { f.left = true; event(d, { k: 'off', g: f.g, n: f.in, of: f.n }); } else any = true; }
+    if (d.air ? f.off !== null : t >= f.dep) { f.left = true; event(d, { k: 'off', g: f.g, n: f.in, of: f.n, ...(d.air && f.off - f.due > N.tower.grace ? { late: Math.round(f.off - f.due) } : {}) }); } else any = true; }
   if (d.tick % 10 === 0) { let sum = 0, bad = 0; for (let y = -DEEP; y < S.w; y++) for (let x = HX; x < HX + S.L; x++) { const q = T(x, y); if (y >= 0 || !d.w.solid[q]) sum += d.litter[q]; } for (const l of d.w.lines) if (l.k === 'bath') { bad = Math.max(bad, d.rt[l.key].dirt); if (d.rt[l.key].shut) d.log.wcShut++; }
     d.dirty = clamp(sum / (S.L * S.w) * 3.4 ); d.log.dirt += clamp(d.dirty * 0.75 + (bad > 0.5 ? (bad - 0.5) * 0.5 : 0)); d.log.dirtN++; }
   if (t >= d.end) d.over = true;

@@ -77,7 +77,7 @@ export const notice = (text, mild, w, x, y) => show(stamp(`alert ${text} ${!!mil
 export function cash(text, x, y) { const w = Math.ceil(measure(text)); if (there) show(stamp(`cash ${text}`, w + 34, 30, () => { if (there > 0) g.drawImage(sheet, 13 % 5 * PW + 18, 2 * PH, PH, PH, -w / 2 - 13, -9.5, 19, 19); g.font = `14px ${FONT}`; g.lineJoin = 'round'; g.lineWidth = 4.4; g.strokeStyle = CREAM; g.strokeText(text, 8, 1); g.fillStyle = GOOD; g.fillText(text, 8, 1); }), x, y); }
 
 // ---------- the small pictures on the buttons, made by tools/art/ui.cjs ----------
-export const PICS = ['gate', 'cafe', 'shop', 'bath', 'window', 'seats', 'long', 'wide', 'tickets', 'desk', 'kiosk', 'drop', 'main', 'coin', 'baggage', 'parking', 'shuttle', 'cart', 'plant', 'flowers', 'statue', 'fountain', 'clock', 'lounge', 'fast'];
+export const PICS = ['gate', 'cafe', 'shop', 'bath', 'window', 'seats', 'long', 'wide', 'tickets', 'desk', 'kiosk', 'drop', 'main', 'coin', 'baggage', 'parking', 'shuttle', 'cart', 'plant', 'flowers', 'statue', 'fountain', 'clock', 'lounge', 'fast', 'tower'];
 const PW = 144, PH = 108, waiting = []; let sheet = null, there = 0; // 0: on its way, 1: ready, -1: missing
 function pictures() { if (sheet) return; sheet = new Image(); const done = (n) => () => { there = n; for (const f of waiting.splice(0)) f(); }; sheet.onload = done(1); sheet.onerror = done(-1); sheet.src = globalThis.GAME_FILES?.['art/ui.webp'] || (globalThis.GAME_AT || '') + 'art/ui.webp'; }
 if (typeof Image !== 'undefined') pictures();
@@ -110,6 +110,7 @@ export function marks(ctx, v, s, W, H, dpr, fly, gateColour) {
   for (const [x, y, name, p, i] of signs) { const [a, b] = toScreen(v, x, y, 34), a2 = fly.find((f) => f[0] === p)?.[1], f = a2?.f, off = p.shut || p.from > S.day; const q = Math.round(r), left = f && d ? Math.max(0, f.dep - N.boardClose - d.t) : 1e9, all = N.boardOpen + 8;
     if (left < all) clock(a, b, q, left / all, left < 5); // how long the doors stay open
     gateSign(name, q, off ? '#6b7486' : shade(gateColour(i), 0.72), a, b);
+    const sky = d?.air && !off ? d.flights.find((q) => q.g === p.x && q.off === null) : null, late = sky ? Math.round(Math.max(sky.dep, sky.sky > 1 ? d.t : 0) - sky.due) : 0; if (sky && v.zoom > 0.4 && (late > N.tower.grace || sky.sky === 1)) pill(late > N.tower.grace ? `${late} s late` : 'Waits to land', a, b + r + 30, late > N.tower.grace ? '#a8320a' : '#fffdf4', late > N.tower.grace ? '#fff' : INK);
     if (v.zoom > 0.55 && left < N.boardOpen) pill(`${f.in} of ${f.n}`, down() ? a + r + 46 : a, down() ? b + 13 : b - r - 10, '#fffdf4', INK); }
   for (const p of S.pieces) if (KINDS[p.k].side === 'wall') { const [a, b] = toScreen(v, ...signAt(S, p)); badge(p.k, a, b, r); if (p.k !== 'lounge' || v.zoom <= 0.5) continue; const n = d?.rt[keyOf(p)]?.busy.filter(Boolean).length || 0, full = d && d.t - (d.loungeFull ?? -99) < 8; pill(d ? `${n} of ${N.lounge.at}` : `$${p.fee}`, down() ? a - 34 : a, b + r + (down() ? 12 : 26), full ? '#ffe08a' : '#fffdf4', INK); } // a lounge: how many guests, or before the day what it asks
   if (S.fast && !s.lineKey) { const [a, b] = toScreen(v, 5.5, FASTROW + 0.5, 42); if (v.zoom > 0.5 && a > -40) pill('Fast Lane', Math.max(52, a), b, '#8a5a00'); }
